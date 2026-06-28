@@ -53,6 +53,7 @@ export const ScheduleDialog = ({
   isSubmitting,
   mode,
   onDelete,
+  onDuplicate,
   onOpenChange,
   onSubmit,
   open,
@@ -72,6 +73,7 @@ export const ScheduleDialog = ({
   isSubmitting: boolean;
   mode: ScheduleDialogMode;
   onDelete?: () => void;
+  onDuplicate?: () => void;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: ScheduleFormValues) => void;
   open: boolean;
@@ -267,6 +269,11 @@ export const ScheduleDialog = ({
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {mode === "edit" && canEdit && onDuplicate ? (
+            <Button disabled={isSubmitting} onClick={onDuplicate} type="button" variant="ghost">
+              Duplicate
+            </Button>
+          ) : null}
           {mode === "edit" && canEdit && onDelete ? (
             <Button disabled={isSubmitting} onClick={onDelete} type="button" variant="secondary">
               Delete

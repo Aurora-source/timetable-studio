@@ -2,13 +2,17 @@ import "dotenv/config";
 
 import { z } from "zod";
 
+import { parseClientOrigins } from "./client-origins.js";
+
 const developmentAccessSecret = "development-access-secret-change-before-production";
 const developmentRefreshSecret = "development-refresh-secret-change-before-production";
+const defaultClientOrigins = "http://localhost:5173";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
-  CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
+  CLIENT_ORIGIN: z.string().optional(),
+  CLIENT_ORIGINS: z.string().optional(),
   DATABASE_URL: z
     .string()
     .min(1)
@@ -24,7 +28,16 @@ const envSchema = z.object({
   GOOGLE_CALLBACK_URL: z.string().url().optional(),
 });
 
-export const env = envSchema.parse(process.env);
+const parsedEnv = envSchema.parse(process.env);
+const clientOriginsValue =
+  parsedEnv.CLIENT_ORIGINS?.trim() ||
+  parsedEnv.CLIENT_ORIGIN?.trim() ||
+  defaultClientOrigins;
+
+export const env = {
+  ...parsedEnv,
+  CLIENT_ORIGINS: parseClientOrigins(clientOriginsValue),
+};
 
 if (env.NODE_ENV === "production") {
   const usingDevelopmentSecret =

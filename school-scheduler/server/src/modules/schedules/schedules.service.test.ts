@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import type {
   Class as SchoolClass,
   Room,
@@ -17,6 +15,7 @@ import type { z } from "zod";
 import { getPrisma } from "../../config/prisma.js";
 import { scheduleCreateSchema } from "../../database/database.schemas.js";
 import type { ApiError } from "../../utils/api-error.js";
+import { createId } from "../../utils/id.js";
 import { schedulesService } from "./schedules.service.js";
 
 vi.mock("../../config/prisma.js", () => ({
@@ -106,9 +105,9 @@ const now = (): Date => new Date("2026-01-05T08:00:00.000Z");
 
 const makeUser = (overrides: Partial<User> = {}): User => ({
   createdAt: now(),
-  email: overrides.email ?? `user-${randomUUID()}@school.test`,
+  email: overrides.email ?? `user-${createId()}@school.test`,
   googleId: overrides.googleId ?? null,
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   isActive: overrides.isActive ?? true,
   passwordHash: overrides.passwordHash ?? null,
   role: overrides.role ?? UserRole.Teacher,
@@ -120,9 +119,9 @@ const makeTeacher = (userId: string, overrides: Partial<Teacher> = {}): Teacher 
   color: overrides.color ?? "#2563EB",
   createdAt: now(),
   department: overrides.department ?? "Science",
-  employeeCode: overrides.employeeCode ?? `EMP-${randomUUID().slice(0, 8)}`,
+  employeeCode: overrides.employeeCode ?? `EMP-${createId().slice(0, 8)}`,
   fullName: overrides.fullName ?? "Demo Teacher",
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   phone: overrides.phone ?? null,
   schoolId: overrides.schoolId ?? null,
   updatedAt: now(),
@@ -132,7 +131,7 @@ const makeTeacher = (userId: string, overrides: Partial<Teacher> = {}): Teacher 
 const makeSubject = (overrides: Partial<Subject> = {}): Subject => ({
   color: overrides.color ?? "#2563EB",
   createdAt: now(),
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   name: overrides.name ?? "Mathematics",
   schoolId: overrides.schoolId ?? null,
   shortCode: overrides.shortCode ?? "MATH",
@@ -143,7 +142,7 @@ const makeRoom = (overrides: Partial<Room> = {}): Room => ({
   building: overrides.building ?? "Main",
   capacity: overrides.capacity ?? 40,
   createdAt: now(),
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   roomNumber: overrides.roomNumber ?? "101",
   roomType: overrides.roomType ?? RoomType.Classroom,
   schoolId: overrides.schoolId ?? null,
@@ -153,7 +152,7 @@ const makeRoom = (overrides: Partial<Room> = {}): Room => ({
 const makeClass = (overrides: Partial<SchoolClass> = {}): SchoolClass => ({
   academicYear: overrides.academicYear ?? "2026-2027",
   createdAt: now(),
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   name: overrides.name ?? "10-A",
   schoolId: overrides.schoolId ?? null,
   section: overrides.section ?? "A",
@@ -163,7 +162,7 @@ const makeClass = (overrides: Partial<SchoolClass> = {}): SchoolClass => ({
 const makeTimeSlot = (overrides: Partial<TimeSlot> = {}): TimeSlot => ({
   createdAt: now(),
   endTime: overrides.endTime ?? new Date("1970-01-01T09:15:00.000Z"),
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   isBreak: overrides.isBreak ?? false,
   periodNumber: overrides.periodNumber ?? 1,
   startTime: overrides.startTime ?? new Date("1970-01-01T08:30:00.000Z"),
@@ -174,7 +173,7 @@ const makeSchoolSettings = (overrides: Partial<SchoolSettings> = {}): SchoolSett
   academicYear: overrides.academicYear ?? "2026-2027",
   createdAt: now(),
   defaultPeriodLength: overrides.defaultPeriodLength ?? 45,
-  id: overrides.id ?? randomUUID(),
+  id: overrides.id ?? createId(),
   schoolId: overrides.schoolId ?? null,
   schoolName: overrides.schoolName ?? "Demo School",
   singletonKey: overrides.singletonKey ?? "default",
@@ -206,7 +205,7 @@ const findRequired = <TRecord extends { id: string }>(
 const createScheduleFromInput = (
   database: ScheduleTestDatabase,
   input: ScheduleCreateInput,
-  id = randomUUID(),
+  id = createId(),
 ): ScheduleWithRelations => {
   const schedule: ScheduleWithRelations = {
     class: findRequired(database.classes, input.classId, "Class"),

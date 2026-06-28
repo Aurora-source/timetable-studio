@@ -45,7 +45,15 @@ cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-Update `server/.env` with production secrets and the PostgreSQL connection string.
+Update `server/.env` with production secrets, the PostgreSQL connection string, and
+the allowed browser origins:
+
+```bash
+CLIENT_ORIGINS=http://localhost:5173,http://192.168.29.56:5173,https://schedule.rikon-karmakar.quest
+```
+
+Each value must be a full `http` or `https` origin. Credentialed API requests and
+Socket.IO connections are rejected when the browser origin is not in this list.
 
 ```bash
 pnpm build

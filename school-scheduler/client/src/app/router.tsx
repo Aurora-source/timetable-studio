@@ -1,54 +1,111 @@
 import { appRoutes } from "@school-scheduler/shared";
+import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter } from "react-router";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { ProtectedRoute, RoleGuard } from "@/features/auth/auth-guards";
-import { AdminPage } from "@/pages/Admin";
-import { AnalyticsPage } from "@/pages/Analytics";
-import { ClassesPage } from "@/pages/Classes";
-import { CreateSchoolPage } from "@/pages/CreateSchool";
-import { DashboardPage } from "@/pages/Dashboard";
-import { ForbiddenPage } from "@/pages/Forbidden";
-import { LandingPage } from "@/pages/Landing";
-import { LoginPage } from "@/pages/Login";
 import { LoadingPage } from "@/pages/Loading";
-import { MyRequestsPage } from "@/pages/MyRequests";
-import { NotFoundPage } from "@/pages/NotFound";
-import { NotificationsPage } from "@/pages/Notifications";
-import { PendingApprovalsPage } from "@/pages/PendingApprovals";
-import { PlatformPage } from "@/pages/Platform";
-import { ProfilePage } from "@/pages/Profile";
-import { RequestDetailsPage } from "@/pages/RequestDetails";
-import { RequestHistoryPage } from "@/pages/RequestHistory";
-import { RoomsPage } from "@/pages/Rooms";
-import { SchedulePage } from "@/pages/Schedule";
-import { ServerErrorPage } from "@/pages/ServerError";
-import { SessionExpiredPage } from "@/pages/SessionExpired";
-import { SettingsPage } from "@/pages/Settings";
-import { SubjectsPage } from "@/pages/Subjects";
-import { SystemSettingsPage } from "@/pages/SystemSettings";
-import { TeachersPage } from "@/pages/Teachers";
-import { UnauthorizedPage } from "@/pages/Unauthorized";
-import { UserManagementPage } from "@/pages/UserManagement";
+
+const AdminPage = lazy(() => import("@/pages/Admin").then((module) => ({ default: module.AdminPage })));
+const AnalyticsPage = lazy(() =>
+  import("@/pages/Analytics").then((module) => ({ default: module.AnalyticsPage })),
+);
+const ClassesPage = lazy(() =>
+  import("@/pages/Classes").then((module) => ({ default: module.ClassesPage })),
+);
+const CreateSchoolPage = lazy(() =>
+  import("@/pages/CreateSchool").then((module) => ({ default: module.CreateSchoolPage })),
+);
+const DashboardPage = lazy(() =>
+  import("@/pages/Dashboard").then((module) => ({ default: module.DashboardPage })),
+);
+const ForbiddenPage = lazy(() =>
+  import("@/pages/Forbidden").then((module) => ({ default: module.ForbiddenPage })),
+);
+const LandingPage = lazy(() =>
+  import("@/pages/Landing").then((module) => ({ default: module.LandingPage })),
+);
+const LoginPage = lazy(() =>
+  import("@/pages/Login").then((module) => ({ default: module.LoginPage })),
+);
+const MyRequestsPage = lazy(() =>
+  import("@/pages/MyRequests").then((module) => ({ default: module.MyRequestsPage })),
+);
+const NotFoundPage = lazy(() =>
+  import("@/pages/NotFound").then((module) => ({ default: module.NotFoundPage })),
+);
+const NotificationsPage = lazy(() =>
+  import("@/pages/Notifications").then((module) => ({ default: module.NotificationsPage })),
+);
+const PendingApprovalsPage = lazy(() =>
+  import("@/pages/PendingApprovals").then((module) => ({
+    default: module.PendingApprovalsPage,
+  })),
+);
+const PlatformPage = lazy(() =>
+  import("@/pages/Platform").then((module) => ({ default: module.PlatformPage })),
+);
+const ProfilePage = lazy(() =>
+  import("@/pages/Profile").then((module) => ({ default: module.ProfilePage })),
+);
+const RequestDetailsPage = lazy(() =>
+  import("@/pages/RequestDetails").then((module) => ({ default: module.RequestDetailsPage })),
+);
+const RequestHistoryPage = lazy(() =>
+  import("@/pages/RequestHistory").then((module) => ({ default: module.RequestHistoryPage })),
+);
+const RoomsPage = lazy(() =>
+  import("@/pages/Rooms").then((module) => ({ default: module.RoomsPage })),
+);
+const SchedulePage = lazy(() =>
+  import("@/pages/Schedule").then((module) => ({ default: module.SchedulePage })),
+);
+const ServerErrorPage = lazy(() =>
+  import("@/pages/ServerError").then((module) => ({ default: module.ServerErrorPage })),
+);
+const SessionExpiredPage = lazy(() =>
+  import("@/pages/SessionExpired").then((module) => ({ default: module.SessionExpiredPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/Settings").then((module) => ({ default: module.SettingsPage })),
+);
+const SubjectsPage = lazy(() =>
+  import("@/pages/Subjects").then((module) => ({ default: module.SubjectsPage })),
+);
+const SystemSettingsPage = lazy(() =>
+  import("@/pages/SystemSettings").then((module) => ({ default: module.SystemSettingsPage })),
+);
+const TeachersPage = lazy(() =>
+  import("@/pages/Teachers").then((module) => ({ default: module.TeachersPage })),
+);
+const UnauthorizedPage = lazy(() =>
+  import("@/pages/Unauthorized").then((module) => ({ default: module.UnauthorizedPage })),
+);
+const UserManagementPage = lazy(() =>
+  import("@/pages/UserManagement").then((module) => ({ default: module.UserManagementPage })),
+);
 
 const childPath = (path: string): string => path.replace(/^\//, "");
+const withSuspense = (element: ReactNode) => (
+  <Suspense fallback={<LoadingPage />}>{element}</Suspense>
+);
 
 export const router = createBrowserRouter([
   {
     path: appRoutes.landing,
-    element: <LandingPage />,
+    element: withSuspense(<LandingPage />),
   },
   {
     path: appRoutes.login,
-    element: <LoginPage />,
+    element: withSuspense(<LoginPage />),
   },
   {
     path: appRoutes.unauthorized,
-    element: <UnauthorizedPage />,
+    element: withSuspense(<UnauthorizedPage />),
   },
   {
     path: appRoutes.sessionExpired,
-    element: <SessionExpiredPage />,
+    element: withSuspense(<SessionExpiredPage />),
   },
   {
     path: appRoutes.loading,
@@ -56,13 +113,13 @@ export const router = createBrowserRouter([
   },
   {
     path: appRoutes.serverError,
-    element: <ServerErrorPage />,
+    element: withSuspense(<ServerErrorPage />),
   },
   {
-    element: (
+    element: withSuspense(
       <ProtectedRoute>
         <AppShell />
-      </ProtectedRoute>
+      </ProtectedRoute>,
     ),
     children: [
       {
@@ -179,11 +236,7 @@ export const router = createBrowserRouter([
       },
       {
         path: childPath(appRoutes.settings),
-        element: (
-          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
-            <SettingsPage />
-          </RoleGuard>
-        ),
+        element: <SettingsPage />,
       },
       {
         path: childPath(appRoutes.profile),

@@ -1,10 +1,11 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { authTokenPayloadSchema } from "@school-scheduler/shared";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { z } from "zod";
 
 import { env } from "../../config/env.js";
+import { createId } from "../../utils/id.js";
 
 const accessTokenExpiresIn = "15m" satisfies SignOptions["expiresIn"];
 const refreshTokenExpiresIn = "7d" satisfies SignOptions["expiresIn"];
@@ -54,7 +55,7 @@ export const createAccessToken = (user: TokenSubject): string =>
 export const createRefreshToken = (
   userId: string,
 ): { expiresAt: Date; token: string; tokenId: string } => {
-  const tokenId = randomUUID();
+  const tokenId = createId();
   const nonce = randomBytes(32).toString("base64url");
   const token = jwt.sign(
     {

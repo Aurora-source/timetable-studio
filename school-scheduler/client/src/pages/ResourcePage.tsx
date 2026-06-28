@@ -7,14 +7,30 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export type ResourcePageItem = {
+  description: string;
+  id: string;
+  meta?: string;
+  title: string;
+};
 
 export const ResourcePage = ({
   description,
+  emptyDescription = "No records found for the active workspace.",
   icon: Icon,
+  isError = false,
+  isLoading = false,
+  items = [],
   title,
 }: {
   description: string;
+  emptyDescription?: string;
   icon: LucideIcon;
+  isError?: boolean;
+  isLoading?: boolean;
+  items?: ResourcePageItem[];
   title: string;
 }) => (
   <div className="space-y-6">
@@ -30,22 +46,40 @@ export const ResourcePage = ({
           </span>
           <div>
             <CardTitle>{title}</CardTitle>
-            <CardDescription>Read-only foundation ready for future CRUD.</CardDescription>
+            <CardDescription>{items.length} records in the active workspace</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {["Records", "Filters", "Activity"].map((label) => (
+        {isLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ) : isError ? (
+          <div className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+            {title} could not be loaded.
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+            {emptyDescription}
+          </div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {items.map((item) => (
             <div
-              className="rounded-xl border border-dashed border-border bg-background p-4"
-              key={label}
+              className="rounded-xl border border-border bg-background p-4"
+              key={item.id}
             >
-              <p className="text-sm font-medium">{label}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Pending implementation</p>
+              <p className="text-sm font-medium">{item.title}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+              {item.meta ? (
+                <p className="mt-3 text-xs font-medium text-muted-foreground">{item.meta}</p>
+              ) : null}
             </div>
           ))}
-        </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   </div>

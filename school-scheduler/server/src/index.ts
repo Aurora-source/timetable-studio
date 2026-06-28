@@ -8,7 +8,7 @@ import { attachSocketServer } from "./config/socket.js";
 const app = createApp();
 const httpServer = createServer(app);
 
-attachSocketServer(httpServer, env.CLIENT_ORIGIN);
+attachSocketServer(httpServer, env.CLIENT_ORIGINS);
 
 httpServer.listen(env.PORT, () => {
   console.info(`API listening on http://localhost:${env.PORT}`);

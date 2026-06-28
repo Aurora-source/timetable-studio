@@ -2,7 +2,17 @@ import type { EventClickArg } from "@fullcalendar/core";
 import interactionPlugin, { type DateClickArg } from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  FileUp,
+  Plus,
+  Printer,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +25,7 @@ import {
 } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import type { AuthRole } from "@/features/auth/auth-types";
 import { isAdminRole } from "@/features/auth/permissions";
@@ -29,6 +40,12 @@ import {
   useSchedules,
   useUpdateSchedule,
 } from "@/features/schedules/schedule-hooks";
+import {
+  createPrintableTimetable,
+  downloadTextFile,
+  parseScheduleCsv,
+  schedulesToCsv,
+} from "@/features/schedules/schedule-import-export";
 import { ApiClientError } from "@/lib/api";
 import {
   dayFromDate,
@@ -72,6 +89,7 @@ const getCanEditSchedule = (
 
 export const SchedulePage = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const resources = useScheduleResources();
   const createSchedule = useCreateSchedule();
   const createScheduleRequest = useCreateScheduleRequest();
@@ -91,6 +109,7 @@ export const SchedulePage = () => {
   const [pendingDefaults, setPendingDefaults] = useState<Partial<ScheduleFormValues>>({});
   const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
   const touchStartX = useRef<number | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const ownTeacherId = user?.teacher?.id;
   const canManageAll = isAdminRole(user?.role);
   const requiresApproval = user?.role === "Teacher";
@@ -162,6 +181,8 @@ export const SchedulePage = () => {
   );
   const canCreate =
     canManageAll || Boolean(ownTeacherId && (!selectedTeacherId || selectedTeacherId === ownTeacherId));
+  const visibleSchedules = schedules.data ?? [];
+  const canUseDirectTools = canCreate && !requiresApproval && activeResourceSelected;
 
   const createDefaults = (values: Partial<ScheduleFormValues> = {}): Partial<ScheduleFormValues> => ({
     classId: selectedClassId || classes[0]?.id,
@@ -191,6 +212,21 @@ export const SchedulePage = () => {
     setPendingDefaults(scheduleToFormValues(schedule));
     setConflicts([]);
     setIsScheduleDialogOpen(true);
+  };
+
+  const handleDuplicateSchedule = () => {
+    if (!selectedSchedule) {
+      return;
+    }
+
+    setDialogMode("create");
+    setPendingDefaults({
+      ...scheduleToFormValues(selectedSchedule),
+      notes: selectedSchedule.notes ?? "",
+      reason: "",
+    });
+    setSelectedSchedule(null);
+    setConflicts([]);
   };
 
   const handleCalendarDateClick = (dateClick: DateClickArg) => {
@@ -302,6 +338,125 @@ export const SchedulePage = () => {
         setIsScheduleDialogOpen(false);
       },
     });
+  };
+
+  const handleCopyMondayToTuesday = () => {
+    const mondaySchedules = visibleSchedules.filter((schedule) => schedule.dayOfWeek === "Monday");
+
+    if (mondaySchedules.length === 0) {
+      showToast({
+        description: "There are no Monday entries in the current view.",
+        title: "Nothing to copy",
+        variant: "warning",
+      });
+      return;
+    }
+
+    mondaySchedules.forEach((schedule) => {
+      createSchedule.mutate({
+        ...scheduleToFormValues(schedule),
+        dayOfWeek: "Tuesday",
+        reason: "Copied from Monday.",
+      });
+    });
+  };
+
+  const handleClearSchedules = (scope: "day" | "week") => {
+    const schedulesToDelete = visibleSchedules.filter(
+      (schedule) =>
+        (scope === "week" || schedule.dayOfWeek === selectedDay) &&
+        getCanEditSchedule(schedule, user?.role, ownTeacherId),
+    );
+
+    if (schedulesToDelete.length === 0) {
+      showToast({
+        description: `No editable schedules found for this ${scope}.`,
+        title: "Nothing to clear",
+        variant: "warning",
+      });
+      return;
+    }
+
+    schedulesToDelete.forEach((schedule) => {
+      deleteSchedule.mutate(schedule.id);
+    });
+  };
+
+  const handleExportCsv = () => {
+    if (visibleSchedules.length === 0) {
+      showToast({
+        description: "The current timetable view has no rows to export.",
+        title: "Nothing to export",
+        variant: "warning",
+      });
+      return;
+    }
+
+    downloadTextFile({
+      content: schedulesToCsv(visibleSchedules),
+      fileName: "timetable.csv",
+      mimeType: "text/csv;charset=utf-8",
+    });
+  };
+
+  const handlePrintTimetable = () => {
+    if (visibleSchedules.length === 0) {
+      showToast({
+        description: "The current timetable view has no rows to print.",
+        title: "Nothing to print",
+        variant: "warning",
+      });
+      return;
+    }
+
+    const printWindow = window.open("", "_blank", "noopener,noreferrer");
+
+    if (!printWindow) {
+      showToast({
+        description: "Allow pop-ups for this site to open the printable timetable.",
+        title: "Print blocked",
+        variant: "warning",
+      });
+      return;
+    }
+
+    printWindow.document.write(createPrintableTimetable(visibleSchedules));
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+  };
+
+  const handleImportCsv = async (file: File | undefined) => {
+    if (!file || !ownTeacherId) {
+      return;
+    }
+
+    const text = await file.text();
+    const result = parseScheduleCsv(
+      text,
+      { classes, rooms, subjects, teachers, timeSlots },
+      { teacherId: canManageAll ? selectedTeacherId || ownTeacherId : ownTeacherId },
+    );
+
+    if (result.errors.length > 0) {
+      showToast({
+        description: result.errors.slice(0, 2).join(" "),
+        title: "Import needs review",
+        variant: "warning",
+      });
+    }
+
+    result.values.forEach((values) => {
+      createSchedule.mutate(values);
+    });
+
+    if (result.values.length > 0) {
+      showToast({
+        description: `${result.values.length} timetable rows were queued for import.`,
+        title: "Import started",
+        variant: "success",
+      });
+    }
   };
 
   const moveMobileDay = (direction: -1 | 1) => {
@@ -417,6 +572,64 @@ export const SchedulePage = () => {
                 </option>
               ))}
             </Select>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!canUseDirectTools || resources.isLoading}
+              onClick={handleCopyMondayToTuesday}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <Copy aria-hidden="true" size={15} />
+              Copy Mon to Tue
+            </Button>
+            <Button
+              disabled={!canUseDirectTools || resources.isLoading}
+              onClick={() => handleClearSchedules("day")}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <Trash2 aria-hidden="true" size={15} />
+              Clear day
+            </Button>
+            <Button
+              disabled={!canUseDirectTools || resources.isLoading}
+              onClick={() => handleClearSchedules("week")}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <Trash2 aria-hidden="true" size={15} />
+              Clear week
+            </Button>
+            <Button onClick={handleExportCsv} size="sm" type="button" variant="ghost">
+              <Download aria-hidden="true" size={15} />
+              CSV
+            </Button>
+            <Button
+              disabled={!canUseDirectTools || resources.isLoading}
+              onClick={() => importInputRef.current?.click()}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <FileUp aria-hidden="true" size={15} />
+              Import CSV
+            </Button>
+            <Button onClick={handlePrintTimetable} size="sm" type="button" variant="ghost">
+              <Printer aria-hidden="true" size={15} />
+              Print
+            </Button>
+            <input
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(event) => void handleImportCsv(event.target.files?.[0])}
+              ref={importInputRef}
+              type="file"
+            />
           </div>
 
           {resources.isLoading ? (
@@ -563,6 +776,7 @@ export const SchedulePage = () => {
         }
         mode={dialogMode}
         onDelete={requiresApproval ? undefined : () => setIsDeleteDialogOpen(true)}
+        onDuplicate={requiresApproval ? undefined : handleDuplicateSchedule}
         onOpenChange={setIsScheduleDialogOpen}
         onSubmit={handleSubmitSchedule}
         open={isScheduleDialogOpen}

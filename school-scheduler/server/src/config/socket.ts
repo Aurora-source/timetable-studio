@@ -2,15 +2,17 @@ import type { Server as HttpServer } from "node:http";
 
 import { Server as SocketServer } from "socket.io";
 
+import { createCorsOrigin } from "./client-origins.js";
+
 let socketServer: SocketServer | null = null;
 
 export const attachSocketServer = (
   httpServer: HttpServer,
-  clientOrigin: string,
+  clientOrigins: string[],
 ): SocketServer => {
   socketServer = new SocketServer(httpServer, {
     cors: {
-      origin: clientOrigin,
+      origin: createCorsOrigin(clientOrigins),
       credentials: true,
     },
   });

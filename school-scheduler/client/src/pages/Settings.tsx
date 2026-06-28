@@ -1,3 +1,6 @@
+import { Bell, CalendarDays, Palette, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,47 +10,226 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select } from "@/components/ui/select";
+import {
+  accentColors,
+  defaultUserSettings,
+  loadUserSettings,
+  saveUserSettings,
+  type ReminderPreferenceKey,
+  type UserSettings,
+} from "@/features/settings/user-settings";
 import { cn } from "@/lib/utils";
 
 const themes = ["light", "dark", "system"] as const;
+const reminderLabels: Array<{ key: ReminderPreferenceKey; label: string }> = [
+  { key: "fifteenMinutes", label: "15 minutes before class" },
+  { key: "fiveMinutes", label: "5 minutes before class" },
+  { key: "classStart", label: "Class starting now" },
+  { key: "morningSummary", label: "Morning summary" },
+  { key: "tomorrowSummary", label: "Tomorrow preview" },
+];
 
 export const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
+  const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
+
+  useEffect(() => {
+    saveUserSettings(settings);
+  }, [settings]);
+
+  const updateSettings = (nextSettings: Partial<UserSettings>) => {
+    setSettings((currentSettings) => ({
+      ...currentSettings,
+      ...nextSettings,
+    }));
+  };
 
   return (
     <div className="space-y-6">
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-normal">Settings</h1>
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Application preferences and future school configuration will live here.
+          Tune the timetable experience for this browser.
         </p>
       </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>Appearance</CardTitle>
-          <CardDescription>Theme preference is stored locally.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="inline-flex rounded-xl border border-border bg-surface p-1">
-            {themes.map((themeOption) => (
-              <Button
-                className={cn(
-                  "capitalize",
-                  theme !== themeOption && "text-muted-foreground",
-                )}
-                key={themeOption}
-                onClick={() => {
-                  setTheme(themeOption);
-                }}
-                size="sm"
-                type="button"
-                variant={theme === themeOption ? "secondary" : "ghost"}
-              >
-                {themeOption}
-              </Button>
-            ))}
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+              <Palette aria-hidden="true" size={18} />
+            </span>
+            <div>
+              <CardTitle>Appearance</CardTitle>
+              <CardDescription>Theme and accent preferences are stored locally.</CardDescription>
+            </div>
           </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Theme</p>
+            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+              {themes.map((themeOption) => (
+                <Button
+                  className={cn("capitalize", theme !== themeOption && "text-muted-foreground")}
+                  key={themeOption}
+                  onClick={() => {
+                    setTheme(themeOption);
+                  }}
+                  size="sm"
+                  type="button"
+                  variant={theme === themeOption ? "secondary" : "ghost"}
+                >
+                  {themeOption}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Accent color</p>
+            <div className="flex flex-wrap gap-2">
+              {accentColors.map((color) => (
+                <Button
+                  aria-pressed={settings.accentColor === color.value}
+                  key={color.value}
+                  onClick={() => updateSettings({ accentColor: color.value })}
+                  type="button"
+                  variant={settings.accentColor === color.value ? "secondary" : "ghost"}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: color.value }}
+                  />
+                  {color.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+              <CalendarDays aria-hidden="true" size={18} />
+            </span>
+            <div>
+              <CardTitle>Timetable defaults</CardTitle>
+              <CardDescription>Used when opening schedule and reminder views.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
+          <label className="space-y-2 text-sm font-medium">
+            Time format
+            <Select
+              onChange={(event) =>
+                updateSettings({ timeFormat: event.target.value as UserSettings["timeFormat"] })
+              }
+              value={settings.timeFormat}
+            >
+              <option value="24h">24-hour</option>
+              <option value="12h">12-hour</option>
+            </Select>
+          </label>
+          <label className="space-y-2 text-sm font-medium">
+            Default view
+            <Select
+              onChange={(event) =>
+                updateSettings({
+                  defaultTimetableView: event.target
+                    .value as UserSettings["defaultTimetableView"],
+                })
+              }
+              value={settings.defaultTimetableView}
+            >
+              <option value="teacher">Teacher</option>
+              <option value="class">Class</option>
+              <option value="room">Room</option>
+            </Select>
+          </label>
+          <label className="space-y-2 text-sm font-medium">
+            Start day
+            <Select
+              onChange={(event) =>
+                updateSettings({
+                  startDayOfWeek: event.target.value as UserSettings["startDayOfWeek"],
+                })
+              }
+              value={settings.startDayOfWeek}
+            >
+              <option value="Monday">Monday</option>
+              <option value="Sunday">Sunday</option>
+            </Select>
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+              <Bell aria-hidden="true" size={18} />
+            </span>
+            <div>
+              <CardTitle>Notification preferences</CardTitle>
+              <CardDescription>Control browser reminders for this device.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          {reminderLabels.map((reminder) => (
+            <label
+              className="flex items-center gap-3 rounded-xl border border-border bg-background p-3 text-sm"
+              key={reminder.key}
+            >
+              <Checkbox
+                checked={settings.notificationPreferences[reminder.key]}
+                onChange={(event) =>
+                  updateSettings({
+                    notificationPreferences: {
+                      ...settings.notificationPreferences,
+                      [reminder.key]: event.target.checked,
+                    },
+                  })
+                }
+              />
+              {reminder.label}
+            </label>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+              <SlidersHorizontal aria-hidden="true" size={18} />
+            </span>
+            <div>
+              <CardTitle>Localization</CardTitle>
+              <CardDescription>Language support is prepared for expansion.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="w-full max-w-sm space-y-2 text-sm font-medium">
+            Language
+            <Select disabled value={settings.language}>
+              <option value="en">English</option>
+            </Select>
+          </label>
+          <Button
+            onClick={() => setSettings(defaultUserSettings)}
+            type="button"
+            variant="secondary"
+          >
+            Reset preferences
+          </Button>
         </CardContent>
       </Card>
     </div>

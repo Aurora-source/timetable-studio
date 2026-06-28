@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import passport from "passport";
 
+import { createCorsOrigin } from "./config/client-origins.js";
 import { configurePassport } from "./config/passport.js";
 import { env } from "./config/env.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
@@ -23,7 +24,7 @@ export const createApp = (): express.Express => {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.CLIENT_ORIGIN,
+      origin: createCorsOrigin(env.CLIENT_ORIGINS),
       credentials: true,
     }),
   );

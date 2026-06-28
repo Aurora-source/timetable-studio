@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-
 import type { Prisma, RefreshToken, User } from "@prisma/client";
 import { UserRole } from "@prisma/client";
 
+import { createId } from "../../utils/id.js";
 import { hashPassword } from "./password.service.js";
 
 export type TestUserRecord = User & {
@@ -65,9 +64,9 @@ export const createTestUser = async (
   > = {},
 ): Promise<TestUserRecord> => ({
   createdAt: now(),
-  email: overrides.email ?? `teacher-${randomUUID()}@school.test`,
+  email: overrides.email ?? `teacher-${createId()}@school.test`,
   googleId: overrides.googleId ?? null,
-  id: randomUUID(),
+  id: createId(),
   isActive: overrides.isActive ?? true,
   passwordHash:
     overrides.passwordHash === undefined
@@ -108,7 +107,7 @@ export const createAuthTestPrisma = (database: AuthTestDatabase): TestPrismaClie
         const refreshToken: TestRefreshTokenRecord = {
           createdAt: toDate(data.createdAt),
           expiresAt: toDate(data.expiresAt),
-          id: data.id ?? randomUUID(),
+          id: data.id ?? createId(),
           revokedAt: data.revokedAt instanceof Date ? data.revokedAt : null,
           tokenHash: data.tokenHash,
           updatedAt: toDate(data.updatedAt),

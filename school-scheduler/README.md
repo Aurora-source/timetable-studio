@@ -43,6 +43,13 @@ cp server/.env.example server/.env
 
 The server includes safe development defaults. Database-backed routes require PostgreSQL and migrated schema.
 
+For LAN testing or production, configure all credentialed frontend origins in
+`server/.env`:
+
+```bash
+CLIENT_ORIGINS=http://localhost:5173,http://192.168.29.56:5173,https://schedule.rikon-karmakar.quest
+```
+
 ## Production
 
 ```bash
