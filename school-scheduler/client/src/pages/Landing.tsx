@@ -1,84 +1,201 @@
 import { appRoutes } from "@school-scheduler/shared";
-import { CalendarDays, Search } from "lucide-react";
+import {
+  BellRing,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Moon,
+  Smartphone,
+  Users,
+} from "lucide-react";
 import { Link } from "react-router";
 
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+const features = [
+  ["Personal timetable", "Start with your own schedule before inviting anyone."],
+  ["School collaboration", "Create a school workspace when your team is ready."],
+  ["Real-time updates", "Approvals, notifications, and timetable changes sync live."],
+  ["Browser reminders", "Class reminders are structured for Push API later."],
+];
+
+const teacherReasons = [
+  "Free forever for individual teachers",
+  "Works on mobile and desktop",
+  "Personal schedules stay separate from school workspaces",
+];
+
+const schoolReasons = [
+  "Owners and admins review teacher requests",
+  "Rooms, classes, subjects, and schedules are tenant-scoped",
+  "Socket.IO updates keep teams aligned",
+];
 
 export const LandingPage = () => (
   <div className="min-h-screen bg-background text-foreground">
-    <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-      <Link
-        className="flex items-center gap-3 text-sm font-semibold"
-        to={appRoutes.landing}
-      >
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface">
-          <CalendarDays aria-hidden="true" size={18} />
-        </span>
-        School Scheduler
-      </Link>
-      <div className="flex items-center gap-2">
-        <ThemeToggle />
-        <Button asChild variant="secondary">
-          <Link to={appRoutes.login}>Sign in</Link>
-        </Button>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link className="flex items-center gap-3 text-sm font-semibold" to={appRoutes.landing}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface">
+            <CalendarDays aria-hidden="true" size={18} />
+          </span>
+          School Scheduler
+        </Link>
+        <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
+          <a href="#features">Features</a>
+          <a href="#schools">Schools</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Button asChild variant="secondary">
+            <Link to={appRoutes.login}>Sign In</Link>
+          </Button>
+        </div>
       </div>
     </header>
 
-    <main className="mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_420px] lg:items-center">
-      <section className="max-w-2xl space-y-7">
-        <Badge>Public timetable access</Badge>
-        <div className="space-y-4">
-          <h1 className="max-w-xl text-balance text-4xl font-semibold tracking-normal sm:text-5xl">
-            School Timetable Management
-          </h1>
-          <p className="max-w-xl text-base leading-7 text-muted-foreground">
-            A minimal foundation for public schedules, teacher workflows, admin review,
-            and future real-time timetable generation.
-          </p>
+    <main>
+      <section className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_440px] lg:items-center">
+        <div className="space-y-7">
+          <Badge>Free forever for individual teachers</Badge>
+          <div className="space-y-4">
+            <h1 className="max-w-3xl text-balance text-4xl font-semibold tracking-normal sm:text-6xl">
+              The timetable app that grows from one teacher to a whole school.
+            </h1>
+            <p className="max-w-2xl text-base leading-7 text-muted-foreground">
+              Start with a personal timetable, get class reminders, then create a school
+              workspace when collaboration becomes useful.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button asChild>
+              <Link to={appRoutes.login}>Start Free</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to={appRoutes.login}>Sign In</Link>
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button asChild>
-            <Link to={appRoutes.schedule}>Open schedules</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link to={appRoutes.login}>Teacher login</Link>
-          </Button>
+
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <CardTitle>Today</CardTitle>
+            <CardDescription>Personal timetable preview</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {["Mathematics · 08:30", "Physics Lab · 10:15", "Free period · 12:00", "History · 13:30"].map((item) => (
+              <div className="rounded-xl border border-border bg-background p-4" key={item}>
+                <p className="text-sm font-medium">{item}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Reminder ready</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="border-t border-border" id="features">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mb-8 space-y-2">
+            <h2 className="text-2xl font-semibold tracking-normal">Features</h2>
+            <p className="text-sm leading-6 text-muted-foreground">Built for adoption from day one.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-4">
+            {features.map(([title, description], index) => {
+              const icons = [CalendarDays, Building2, Users, BellRing];
+              const Icon = icons[index] ?? CheckCircle2;
+
+              return (
+                <Card key={title}>
+                  <CardHeader>
+                    <Icon aria-hidden="true" size={18} />
+                    <CardTitle>{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
+                  </CardHeader>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      <Card className="overflow-hidden">
-        <CardContent className="p-5">
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              size={16}
-            />
-            <Input
-              aria-label="Search public schedules"
-              className="pl-9"
-              placeholder="Search teacher or classroom"
-            />
-          </div>
-          <div className="mt-5 space-y-3">
-            {["Teacher timetable", "Class timetable", "Classroom availability"].map(
-              (item) => (
-                <div
-                  className="flex items-center justify-between rounded-xl border border-border bg-background p-4"
-                  key={item}
-                >
-                  <span className="text-sm font-medium">{item}</span>
-                  <span className="text-xs text-muted-foreground">Ready</span>
-                </div>
-              ),
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:px-6 lg:grid-cols-2" id="schools">
+        <Card>
+          <CardHeader>
+            <CardTitle>Why Teachers Love It</CardTitle>
+            <CardDescription>Useful before a school ever signs up.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {teacherReasons.map((reason) => (
+              <p className="flex items-center gap-2 text-sm" key={reason}>
+                <CheckCircle2 aria-hidden="true" size={16} />
+                {reason}
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Why Schools Love It</CardTitle>
+            <CardDescription>Collaboration without losing tenant isolation.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {schoolReasons.map((reason) => (
+              <p className="flex items-center gap-2 text-sm" key={reason}>
+                <CheckCircle2 aria-hidden="true" size={16} />
+                {reason}
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section className="border-y border-border bg-surface">
+        <div className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:px-6 md:grid-cols-3">
+          {[
+            ["1", "Create your personal timetable"],
+            ["2", "Enable browser reminders"],
+            ["3", "Create a school and invite teachers"],
+          ].map(([step, title]) => (
+            <Card key={step}>
+              <CardHeader>
+                <Badge>{step}</Badge>
+                <CardTitle>{title}</CardTitle>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" id="faq">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            ["Can I use it alone?", "Yes. Personal timetable mode does not require a school."],
+            ["Does it work on phones?", "Yes. The app is mobile-first and installable as a PWA."],
+            ["Can schools collaborate?", "Yes. Owners invite admins and teachers into scoped workspaces."],
+          ].map(([question, answer]) => (
+            <Card key={question}>
+              <CardHeader>
+                <CardTitle>{question}</CardTitle>
+                <CardDescription>{answer}</CardDescription>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      </section>
     </main>
+
+    <footer className="border-t border-border">
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p>School Scheduler</p>
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1"><Smartphone size={14} /> PWA ready</span>
+          <span className="flex items-center gap-1"><Moon size={14} /> Dark mode</span>
+        </div>
+      </div>
+    </footer>
   </div>
 );

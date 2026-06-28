@@ -6,6 +6,7 @@ import { ProtectedRoute, RoleGuard } from "@/features/auth/auth-guards";
 import { AdminPage } from "@/pages/Admin";
 import { AnalyticsPage } from "@/pages/Analytics";
 import { ClassesPage } from "@/pages/Classes";
+import { CreateSchoolPage } from "@/pages/CreateSchool";
 import { DashboardPage } from "@/pages/Dashboard";
 import { ForbiddenPage } from "@/pages/Forbidden";
 import { LandingPage } from "@/pages/Landing";
@@ -15,6 +16,7 @@ import { MyRequestsPage } from "@/pages/MyRequests";
 import { NotFoundPage } from "@/pages/NotFound";
 import { NotificationsPage } from "@/pages/Notifications";
 import { PendingApprovalsPage } from "@/pages/PendingApprovals";
+import { PlatformPage } from "@/pages/Platform";
 import { ProfilePage } from "@/pages/Profile";
 import { RequestDetailsPage } from "@/pages/RequestDetails";
 import { RequestHistoryPage } from "@/pages/RequestHistory";
@@ -72,13 +74,17 @@ export const router = createBrowserRouter([
         element: <SchedulePage />,
       },
       {
+        path: childPath(appRoutes.createSchool),
+        element: <CreateSchoolPage />,
+      },
+      {
         path: childPath(appRoutes.notifications),
         element: <NotificationsPage />,
       },
       {
         path: childPath(appRoutes.myRequests),
         element: (
-          <RoleGuard allowedRoles={["Teacher"]}>
+          <RoleGuard allowedRoles={["PersonalTeacher", "Teacher"]}>
             <MyRequestsPage />
           </RoleGuard>
         ),
@@ -94,7 +100,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.pendingApprovals),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <PendingApprovalsPage />
           </RoleGuard>
         ),
@@ -102,7 +108,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.teachers),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <TeachersPage />
           </RoleGuard>
         ),
@@ -110,7 +116,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.classes),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <ClassesPage />
           </RoleGuard>
         ),
@@ -118,7 +124,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.rooms),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <RoomsPage />
           </RoleGuard>
         ),
@@ -126,7 +132,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.subjects),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <SubjectsPage />
           </RoleGuard>
         ),
@@ -134,7 +140,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.analytics),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <AnalyticsPage />
           </RoleGuard>
         ),
@@ -142,7 +148,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.admin),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <AdminPage />
           </RoleGuard>
         ),
@@ -150,15 +156,23 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.userManagement),
         element: (
-          <RoleGuard allowedRoles={["SuperAdmin"]}>
+          <RoleGuard allowedRoles={["PlatformAdmin", "SuperAdmin"]}>
             <UserManagementPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: childPath(appRoutes.platform),
+        element: (
+          <RoleGuard allowedRoles={["PlatformAdmin", "SuperAdmin"]}>
+            <PlatformPage />
           </RoleGuard>
         ),
       },
       {
         path: childPath(appRoutes.systemSettings),
         element: (
-          <RoleGuard allowedRoles={["SuperAdmin"]}>
+          <RoleGuard allowedRoles={["PlatformAdmin", "SuperAdmin"]}>
             <SystemSettingsPage />
           </RoleGuard>
         ),
@@ -166,7 +180,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.settings),
         element: (
-          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <SettingsPage />
           </RoleGuard>
         ),

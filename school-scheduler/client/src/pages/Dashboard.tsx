@@ -1,5 +1,5 @@
 import { appRoutes } from "@school-scheduler/shared";
-import { ArrowRight, CalendarDays, Clock3, DoorOpen } from "lucide-react";
+import { ArrowRight, BellRing, CalendarDays, Clock3, DoorOpen } from "lucide-react";
 import { Link } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useSchedules } from "@/features/schedules/schedule-hooks";
+import {
+  requestBrowserNotificationPermission,
+  scheduleClassReminders,
+} from "@/features/notifications/browser-reminders";
 
 const overviewCards = [
   {
@@ -30,8 +35,14 @@ const overviewCards = [
   },
 ];
 
-export const DashboardPage = () => (
-  <div className="space-y-6">
+export const DashboardPage = () => {
+  const schedules = useSchedules({ status: "Published" });
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
+  const todaysSchedules =
+    schedules.data?.filter((schedule) => schedule.dayOfWeek === today) ?? [];
+
+  return (
+    <div className="space-y-6">
     <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-2">
         <Badge>Foundation</Badge>
@@ -41,12 +52,28 @@ export const DashboardPage = () => (
           analytics modules.
         </p>
       </div>
-      <Button asChild>
-        <Link to={appRoutes.schedule}>
-          View schedule
-          <ArrowRight aria-hidden="true" size={16} />
-        </Link>
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button asChild>
+          <Link to={appRoutes.schedule}>
+            View schedule
+            <ArrowRight aria-hidden="true" size={16} />
+          </Link>
+        </Button>
+        <Button
+          onClick={async () => {
+            const permission = await requestBrowserNotificationPermission();
+
+            if (permission === "granted") {
+              scheduleClassReminders(schedules.data ?? []);
+            }
+          }}
+          type="button"
+          variant="secondary"
+        >
+          <BellRing aria-hidden="true" size={16} />
+          Enable reminders
+        </Button>
+      </div>
     </section>
 
     <section className="grid gap-4 md:grid-cols-3">
@@ -65,17 +92,26 @@ export const DashboardPage = () => (
 
     <Card>
       <CardHeader>
-        <CardTitle>Live Activity</CardTitle>
-        <CardDescription>
-          Socket.IO is initialized on the API. Activity events will be added with feature
-          implementation.
-        </CardDescription>
+        <CardTitle>Today's Timeline</CardTitle>
+        <CardDescription>Upcoming classes and free periods</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-border bg-background text-sm text-muted-foreground">
-          No activity yet
-        </div>
+      <CardContent className="space-y-3">
+        {todaysSchedules.length > 0 ? (
+          todaysSchedules.map((schedule) => (
+            <div className="rounded-xl border border-border bg-background p-4" key={schedule.id}>
+              <p className="text-sm font-medium">{schedule.subject.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {schedule.class.name} · {schedule.room.roomNumber}
+              </p>
+            </div>
+          ))
+        ) : (
+          <div className="flex min-h-40 items-center justify-center rounded-xl border border-dashed border-border bg-background text-sm text-muted-foreground">
+            No classes today
+          </div>
+        )}
       </CardContent>
     </Card>
   </div>
-);
+  );
+};

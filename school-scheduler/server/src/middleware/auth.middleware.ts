@@ -78,6 +78,11 @@ export const requireAuth = authenticateJwtMiddleware;
 
 export const requireTeacher = requireRoleMiddleware("Teacher");
 
-export const requireAdmin = requireRoleMiddleware("Admin", "SuperAdmin");
+export const requireAdmin = requireRoleMiddleware(
+  "SchoolAdmin",
+  "SchoolOwner",
+  "Admin",
+  "SuperAdmin",
+);
 
-export const requireSuperAdmin = requireRoleMiddleware("SuperAdmin");
+export const requireSuperAdmin = requireRoleMiddleware("PlatformAdmin", "SuperAdmin");

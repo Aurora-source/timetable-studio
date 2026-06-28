@@ -9,6 +9,7 @@ import {
 import { ApiError } from "../../utils/api-error.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
+import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
 import { schedulesService } from "./schedules.service.js";
 
 const getActor = (request: Request) => {
@@ -26,7 +27,10 @@ const getActor = (request: Request) => {
 export const listSchedulesController: RequestHandler = asyncHandler(
   async (request, response) => {
     const query = scheduleListQuerySchema.parse(request.query);
-    const schedules = await schedulesService.listSchedules(query);
+    const schedules = await schedulesService.listSchedules(
+      query,
+      getSchoolScopeFromRequest(request),
+    );
 
     sendData(response, request, schedules);
   },
@@ -35,7 +39,10 @@ export const listSchedulesController: RequestHandler = asyncHandler(
 export const getScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
     const scheduleId = databaseIdSchema.parse(request.params.id);
-    const schedule = await schedulesService.getSchedule(scheduleId);
+    const schedule = await schedulesService.getSchedule(
+      scheduleId,
+      getSchoolScopeFromRequest(request),
+    );
 
     sendData(response, request, schedule);
   },
@@ -45,7 +52,11 @@ export const createScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
     const actor = getActor(request);
     const input = scheduleCreateSchema.parse(request.body);
-    const schedule = await schedulesService.createSchedule(actor, input);
+    const schedule = await schedulesService.createSchedule(
+      actor,
+      input,
+      getSchoolScopeFromRequest(request),
+    );
 
     sendData(response, request, schedule, 201);
   },
@@ -56,7 +67,12 @@ export const updateScheduleController: RequestHandler = asyncHandler(
     const actor = getActor(request);
     const scheduleId = databaseIdSchema.parse(request.params.id);
     const input = scheduleUpdateSchema.parse(request.body);
-    const schedule = await schedulesService.updateSchedule(actor, scheduleId, input);
+    const schedule = await schedulesService.updateSchedule(
+      actor,
+      scheduleId,
+      input,
+      getSchoolScopeFromRequest(request),
+    );
 
     sendData(response, request, schedule);
   },
@@ -66,7 +82,11 @@ export const deleteScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
     const actor = getActor(request);
     const scheduleId = databaseIdSchema.parse(request.params.id);
-    const result = await schedulesService.deleteSchedule(actor, scheduleId);
+    const result = await schedulesService.deleteSchedule(
+      actor,
+      scheduleId,
+      getSchoolScopeFromRequest(request),
+    );
 
     sendData(response, request, result);
   },

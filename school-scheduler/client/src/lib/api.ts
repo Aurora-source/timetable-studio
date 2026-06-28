@@ -1,6 +1,7 @@
 import type { ApiFailure, ApiSuccess } from "@school-scheduler/shared";
 
 import { readStoredAuthSession } from "@/features/auth/auth-storage";
+import { readActiveSchoolId } from "@/features/schools/school-storage";
 
 const fallbackApiUrl = "http://localhost:4000";
 
@@ -53,6 +54,10 @@ const createHeaders = (options: ApiRequestOptions): Headers => {
       headers.set("Authorization", `Bearer ${accessToken}`);
     }
   }
+
+  const activeSchoolId = readActiveSchoolId();
+
+  headers.set("X-School-Id", activeSchoolId ?? "personal");
 
   return headers;
 };

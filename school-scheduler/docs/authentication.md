@@ -118,9 +118,9 @@ sequenceDiagram
 Reusable middleware:
 
 - `requireAuth`: valid access token required
-- `requireTeacher`: authenticated teacher only
-- `requireAdmin`: admin or super admin
-- `requireSuperAdmin`: super admin only
+- `requireTeacher`: authenticated teacher role
+- `requireAdmin`: school admin, school owner, legacy admin, or super admin
+- `requireSuperAdmin`: platform admin or super admin
 
 Role failures return `403 AUTH_FORBIDDEN`. Missing or invalid access tokens return `401`.
 
@@ -159,10 +159,11 @@ Teachers:
 
 - Dashboard
 - Schedule
+- My Requests
 - Notifications
 - Profile
 
-Admins:
+School Admins and Owners:
 
 - Dashboard
 - Teachers
@@ -173,11 +174,20 @@ Admins:
 - Analytics
 - Settings
 
-SuperAdmins:
+Platform Admins:
 
-- All Admin links
+- Platform
 - User Management
 - System Settings
+
+## School Context
+
+The frontend stores the active school context and sends it as `X-School-Id`.
+
+- `X-School-Id: personal` selects personal timetable mode.
+- `X-School-Id: <uuid>` selects a school workspace.
+
+The backend enforces tenant access in service-layer queries and membership checks.
 
 ## Frontend Configuration
 

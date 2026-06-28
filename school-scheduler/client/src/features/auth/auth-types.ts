@@ -1,4 +1,11 @@
-export type AuthRole = "Teacher" | "Admin" | "SuperAdmin";
+export type AuthRole =
+  | "PersonalTeacher"
+  | "Teacher"
+  | "SchoolAdmin"
+  | "SchoolOwner"
+  | "PlatformAdmin"
+  | "Admin"
+  | "SuperAdmin";
 
 export type AuthUser = {
   id: string;
@@ -7,6 +14,7 @@ export type AuthUser = {
   isActive: boolean;
   teacher: {
     id: string;
+    schoolId?: string | null;
     fullName: string;
     employeeCode: string;
     department: string;

@@ -9,9 +9,26 @@ datasource db {
 
 /// Authenticated application roles. Public visitors are intentionally not stored.
 enum UserRole {
+  PlatformAdmin
+  SchoolOwner
+  SchoolAdmin
+  PersonalTeacher
   Teacher
   Admin
   SuperAdmin
+}
+
+enum SchoolMemberRole {
+  SchoolOwner
+  SchoolAdmin
+  Teacher
+}
+
+enum InvitationStatus {
+  Pending
+  Accepted
+  Revoked
+  Expired
 }
 
 /// Physical room categories used for filtering and utilization reporting.
@@ -85,6 +102,9 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   teacher                  Teacher?
+  ownedSchools             School[]          @relation("SchoolOwner")
+  schoolMemberships        SchoolMembership[]
+  sentInvitations          Invitation[]      @relation("InvitationSender")
   notifications            Notification[]
   refreshTokens            RefreshToken[]
   auditLogs                AuditLog[]        @relation("AuditActor")
@@ -95,9 +115,82 @@ model User {
   @@map("users")
 }
 
+/// Tenant boundary for school-managed timetable data. Null schoolId means personal mode.
+model School {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(180)
+  slug         String   @unique @db.VarChar(120)
+  logo         String?  @db.Text
+  country      String?  @db.VarChar(120)
+  timezone     String   @default("UTC") @db.VarChar(80)
+  academicYear String   @map("academic_year") @db.VarChar(24)
+  ownerId      String   @map("owner_id") @db.Uuid
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  owner           User               @relation("SchoolOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships     SchoolMembership[]
+  invitations     Invitation[]
+  teachers        Teacher[]
+  subjects        Subject[]
+  rooms           Room[]
+  classes         Class[]
+  schedules       Schedule[]
+  scheduleRequests ScheduleRequest[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  settings        SchoolSettings?
+
+  @@index([ownerId])
+  @@index([isActive])
+  @@map("schools")
+}
+
+model SchoolMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      SchoolMemberRole
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@index([schoolId, role])
+  @@map("school_memberships")
+}
+
+model Invitation {
+  id          String           @id @default(uuid()) @db.Uuid
+  schoolId    String           @map("school_id") @db.Uuid
+  email       String           @db.VarChar(255)
+  tokenHash   String           @unique @map("token_hash") @db.Text
+  role        SchoolMemberRole
+  status      InvitationStatus @default(Pending)
+  invitedById String           @map("invited_by_id") @db.Uuid
+  acceptedById String?         @map("accepted_by_id") @db.Uuid
+  expiresAt   DateTime         @map("expires_at")
+  acceptedAt  DateTime?        @map("accepted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([schoolId])
+  @@index([email])
+  @@index([status])
+  @@map("invitations")
+}
+
 /// Teacher profile attached one-to-one to a User.
 model Teacher {
   id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String?  @map("school_id") @db.Uuid
   userId       String   @unique @map("user_id") @db.Uuid
   fullName     String   @map("full_name") @db.VarChar(160)
   employeeCode String   @unique @map("employee_code") @db.VarChar(64)
@@ -109,17 +202,20 @@ model Teacher {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   user                     User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   schedules                Schedule[]
   scheduleRequests         ScheduleRequest[] @relation("ScheduleRequestTeacher")
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedTeacher")
 
   @@index([department])
+  @@index([schoolId])
   @@map("teachers")
 }
 
 /// Academic subject that can be assigned to a timetable entry.
 model Subject {
   id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String?  @map("school_id") @db.Uuid
   name      String   @db.VarChar(160)
   shortCode String   @unique @map("short_code") @db.VarChar(32)
   color     String?  @db.VarChar(24)
@@ -127,15 +223,18 @@ model Subject {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedSubject")
 
   @@index([name])
+  @@index([schoolId])
   @@map("subjects")
 }
 
 /// Physical classroom, lab, library, or hall.
 model Room {
   id         String   @id @default(uuid()) @db.Uuid
+  schoolId   String?  @map("school_id") @db.Uuid
   roomNumber String   @unique @map("room_number") @db.VarChar(64)
   building   String   @db.VarChar(120)
   capacity   Int
@@ -144,16 +243,19 @@ model Room {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedRoom")
 
   @@index([roomType])
   @@index([building])
+  @@index([schoolId])
   @@map("rooms")
 }
 
 /// Student cohort such as 10-A or 12-C for an academic year.
 model Class {
   id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String?  @map("school_id") @db.Uuid
   name         String   @db.VarChar(80)
   section      String   @db.VarChar(16)
   academicYear String   @map("academic_year") @db.VarChar(24)
@@ -161,10 +263,12 @@ model Class {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedClass")
 
   @@unique([name, section, academicYear])
   @@index([academicYear])
+  @@index([schoolId])
   @@map("classes")
 }
 
@@ -188,6 +292,7 @@ model TimeSlot {
 /// Published timetable entry. Conflict checks use indexed teacher/room/class/day/slot fields.
 model Schedule {
   id         String         @id @default(uuid()) @db.Uuid
+  schoolId   String?        @map("school_id") @db.Uuid
   teacherId  String         @map("teacher_id") @db.Uuid
   classId    String         @map("class_id") @db.Uuid
   subjectId  String         @map("subject_id") @db.Uuid
@@ -204,6 +309,7 @@ model Schedule {
   subject  Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   room     Room              @relation(fields: [roomId], references: [id], onDelete: Restrict)
   timeSlot TimeSlot          @relation(fields: [timeSlotId], references: [id], onDelete: Restrict)
+  school   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   requests ScheduleRequest[]
 
   @@index([teacherId])
@@ -212,6 +318,7 @@ model Schedule {
   @@index([dayOfWeek])
   @@index([timeSlotId])
   @@index([status])
+  @@index([schoolId])
   @@index([teacherId, dayOfWeek, timeSlotId])
   @@index([roomId, dayOfWeek, timeSlotId])
   @@index([classId, dayOfWeek, timeSlotId])
@@ -221,6 +328,7 @@ model Schedule {
 /// Proposed teacher change. Approved requests can later publish into Schedule.
 model ScheduleRequest {
   id                 String                @id @default(uuid()) @db.Uuid
+  schoolId           String?               @map("school_id") @db.Uuid
   scheduleId         String?               @map("schedule_id") @db.Uuid
   teacherId          String                @map("teacher_id") @db.Uuid
   proposedTeacherId  String?               @map("proposed_teacher_id") @db.Uuid
@@ -245,18 +353,21 @@ model ScheduleRequest {
   proposedRoom     Room?     @relation("ScheduleRequestProposedRoom", fields: [proposedRoomId], references: [id], onDelete: Restrict)
   proposedTimeSlot TimeSlot? @relation("ScheduleRequestProposedTimeSlot", fields: [proposedTimeSlotId], references: [id], onDelete: Restrict)
   reviewedBy       User?     @relation("ScheduleRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  school           School?   @relation(fields: [schoolId], references: [id], onDelete: SetNull)
 
   @@index([scheduleId])
   @@index([teacherId])
   @@index([requestStatus])
   @@index([reviewedById])
   @@index([createdAt])
+  @@index([schoolId])
   @@map("schedule_requests")
 }
 
 /// User-facing notification. Socket.IO can broadcast after this row is created.
 model Notification {
   id        String           @id @default(uuid()) @db.Uuid
+  schoolId  String?          @map("school_id") @db.Uuid
   userId    String           @map("user_id") @db.Uuid
   title     String           @db.VarChar(160)
   message   String           @db.Text
@@ -265,17 +376,20 @@ model Notification {
   createdAt DateTime         @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([type])
   @@index([isRead])
   @@index([createdAt])
+  @@index([schoolId])
   @@map("notifications")
 }
 
 /// Immutable record of important actions for review, compliance, and analytics.
 model AuditLog {
   id           String      @id @default(uuid()) @db.Uuid
+  schoolId     String?     @map("school_id") @db.Uuid
   actorId      String      @map("actor_id") @db.Uuid
   entity       String      @db.VarChar(120)
   entityId     String      @map("entity_id") @db.Uuid
@@ -285,17 +399,20 @@ model AuditLog {
   timestamp    DateTime    @default(now())
 
   actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
 
   @@index([actorId])
   @@index([entity, entityId])
   @@index([action])
   @@index([timestamp])
+  @@index([schoolId])
   @@map("audit_logs")
 }
 
 /// Single-row school configuration. Keep singletonKey set to "default".
 model SchoolSettings {
   id                  String      @id @default(uuid()) @db.Uuid
+  schoolId            String?     @unique @map("school_id") @db.Uuid
   singletonKey        String      @unique @default("default") @map("singleton_key") @db.VarChar(32)
   schoolName          String      @map("school_name") @db.VarChar(180)
   workingDays         DayOfWeek[] @map("working_days")
@@ -304,6 +421,8 @@ model SchoolSettings {
   timezone            String      @default("UTC") @db.VarChar(80)
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@map("school_settings")
 }

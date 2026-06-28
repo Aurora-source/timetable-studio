@@ -8,11 +8,20 @@ import type {
   scheduleUpdateSchema,
 } from "../../database/database.schemas.js";
 import { ApiError } from "../../utils/api-error.js";
+import type { SchoolScope } from "../../utils/school-scope.js";
+import { assertSameSchool } from "../../utils/school-scope.js";
 import { conflictsService } from "./conflicts.service.js";
 
 type AuthActor = {
   email: string;
-  role: "Teacher" | "Admin" | "SuperAdmin";
+  role:
+    | "PersonalTeacher"
+    | "Teacher"
+    | "SchoolAdmin"
+    | "SchoolOwner"
+    | "PlatformAdmin"
+    | "Admin"
+    | "SuperAdmin";
   userId: string;
 };
 
@@ -69,7 +78,7 @@ const ensureTeacherCanUseTeacherId = async (
   actor: AuthActor,
   teacherId: string,
 ): Promise<void> => {
-  if (actor.role !== "Teacher") {
+  if (actor.role !== "Teacher" && actor.role !== "PersonalTeacher") {
     return;
   }
 
@@ -80,8 +89,8 @@ const ensureTeacherCanUseTeacherId = async (
   }
 };
 
-const ensureCanPublishDirectly = (actor: AuthActor): void => {
-  if (actor.role === "Teacher") {
+const ensureCanPublishDirectly = (actor: AuthActor, scope: SchoolScope): void => {
+  if ((actor.role === "Teacher" || actor.role === "PersonalTeacher") && scope.schoolId) {
     throw new ApiError(
       403,
       "SCHEDULE_REQUIRES_APPROVAL",
@@ -92,6 +101,7 @@ const ensureCanPublishDirectly = (actor: AuthActor): void => {
 
 const ensureNoScheduleConflicts = async (
   input: ScheduleCreateInput,
+  scope: SchoolScope,
   scheduleId?: string,
 ): Promise<void> => {
   const conflicts = await conflictsService.checkScheduleConflicts({
@@ -99,6 +109,7 @@ const ensureNoScheduleConflicts = async (
     dayOfWeek: input.dayOfWeek,
     roomId: input.roomId,
     scheduleId,
+    schoolId: scope.schoolId,
     subjectId: input.subjectId,
     teacherId: input.teacherId,
     timeSlotId: input.timeSlotId,
@@ -117,6 +128,7 @@ const ensureNoScheduleConflicts = async (
 const ensureCanEditExistingSchedule = async (
   actor: AuthActor,
   scheduleId: string,
+  scope: SchoolScope,
   nextTeacherId?: string,
 ) => {
   const prisma = await getPrisma();
@@ -131,7 +143,9 @@ const ensureCanEditExistingSchedule = async (
     throw new ApiError(404, "SCHEDULE_NOT_FOUND", "Schedule entry was not found.");
   }
 
-  if (actor.role === "Teacher") {
+  assertSameSchool(schedule.schoolId, scope);
+
+  if (actor.role === "Teacher" || actor.role === "PersonalTeacher") {
     if (schedule.teacher.userId !== actor.userId) {
       throw new ApiError(
         403,
@@ -163,7 +177,7 @@ export const schedulesService = {
     status,
     teacherId,
     timeSlotId,
-  }: ScheduleListQueryInput) => {
+  }: ScheduleListQueryInput, scope: SchoolScope) => {
     const prisma = await getPrisma();
 
     return prisma.schedule.findMany({
@@ -171,6 +185,7 @@ export const schedulesService = {
         classId,
         dayOfWeek,
         roomId,
+        schoolId: scope.schoolId,
         subjectId,
         status,
         teacherId,
@@ -187,7 +202,7 @@ export const schedulesService = {
     });
   },
 
-  getSchedule: async (scheduleId: string) => {
+  getSchedule: async (scheduleId: string, scope: SchoolScope) => {
     const prisma = await getPrisma();
     const schedule = await prisma.schedule.findUnique({
       include: schedulePublicInclude,
@@ -200,18 +215,23 @@ export const schedulesService = {
       throw new ApiError(404, "SCHEDULE_NOT_FOUND", "Schedule entry was not found.");
     }
 
+    assertSameSchool(schedule.schoolId, scope);
+
     return schedule;
   },
 
-  createSchedule: async (actor: AuthActor, input: ScheduleCreateInput) => {
+  createSchedule: async (actor: AuthActor, input: ScheduleCreateInput, scope: SchoolScope) => {
     const prisma = await getPrisma();
 
-    ensureCanPublishDirectly(actor);
+    ensureCanPublishDirectly(actor, scope);
     await ensureTeacherCanUseTeacherId(actor, input.teacherId);
-    await ensureNoScheduleConflicts(input);
+    await ensureNoScheduleConflicts(input, scope);
 
     return prisma.schedule.create({
-      data: input,
+      data: {
+        ...input,
+        schoolId: scope.schoolId,
+      },
       include: schedulePublicInclude,
     });
   },
@@ -220,11 +240,12 @@ export const schedulesService = {
     actor: AuthActor,
     scheduleId: string,
     input: ScheduleUpdateInput,
+    scope: SchoolScope,
   ) => {
     const prisma = await getPrisma();
 
-    ensureCanPublishDirectly(actor);
-    await ensureCanEditExistingSchedule(actor, scheduleId, input.teacherId);
+    ensureCanPublishDirectly(actor, scope);
+    await ensureCanEditExistingSchedule(actor, scheduleId, scope, input.teacherId);
     if (
       input.teacherId &&
       input.classId &&
@@ -233,11 +254,14 @@ export const schedulesService = {
       input.timeSlotId &&
       input.dayOfWeek
     ) {
-      await ensureNoScheduleConflicts(input as ScheduleCreateInput, scheduleId);
+      await ensureNoScheduleConflicts(input as ScheduleCreateInput, scope, scheduleId);
     }
 
     return prisma.schedule.update({
-      data: input,
+      data: {
+        ...input,
+        schoolId: undefined,
+      },
       include: schedulePublicInclude,
       where: {
         id: scheduleId,
@@ -245,11 +269,11 @@ export const schedulesService = {
     });
   },
 
-  deleteSchedule: async (actor: AuthActor, scheduleId: string) => {
+  deleteSchedule: async (actor: AuthActor, scheduleId: string, scope: SchoolScope) => {
     const prisma = await getPrisma();
 
-    ensureCanPublishDirectly(actor);
-    await ensureCanEditExistingSchedule(actor, scheduleId);
+    ensureCanPublishDirectly(actor, scope);
+    await ensureCanEditExistingSchedule(actor, scheduleId, scope);
 
     await prisma.schedule.delete({
       where: {
@@ -263,7 +287,7 @@ export const schedulesService = {
   },
 
   getEditableTeacherId: async (actor: AuthActor): Promise<string | null> => {
-    if (actor.role !== "Teacher") {
+    if (actor.role !== "Teacher" && actor.role !== "PersonalTeacher") {
       return null;
     }
 

@@ -6,6 +6,7 @@ import {
 } from "../../database/database.schemas.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
+import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
 import { notificationsService } from "./notifications.service.js";
 
 export const listNotificationsController: RequestHandler = asyncHandler(
@@ -14,6 +15,7 @@ export const listNotificationsController: RequestHandler = asyncHandler(
     const notifications = await notificationsService.listNotifications(
       request.auth?.userId ?? "",
       query,
+      getSchoolScopeFromRequest(request),
     );
 
     sendData(response, request, notifications);

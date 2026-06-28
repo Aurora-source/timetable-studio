@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useNotifications } from "@/features/schedules/schedule-hooks";
 
 import { ProfileMenu } from "./profile-menu";
+import { SchoolSwitcher } from "./school-switcher";
 
 export const Header = () => {
   const notifications = useNotifications();
@@ -33,6 +34,9 @@ export const Header = () => {
         </div>
 
         <div className="ml-auto flex items-center gap-1">
+          <div className="hidden md:block">
+            <SchoolSwitcher />
+          </div>
           <Button aria-label="Notifications" asChild size="icon" type="button" variant="ghost">
             <Link className="relative" to="/notifications">
               <Bell aria-hidden="true" size={18} />

@@ -1,0 +1,100 @@
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { useSchool } from "@/features/schools/school-context";
+import type { SchoolFormValues } from "@/features/schools/school-types";
+
+const schoolFormSchema = z.object({
+  academicYear: z.string().min(1),
+  country: z.string().default(""),
+  logo: z.string().default(""),
+  name: z.string().min(1),
+  timezone: z.string().min(1),
+  workingDays: z.array(z.string()).min(1),
+});
+
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+export const CreateSchoolPage = () => {
+  const { createSchool } = useSchool();
+  const form = useForm<SchoolFormValues>({
+    defaultValues: {
+      academicYear: "2026-2027",
+      country: "",
+      logo: "",
+      name: "",
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+      workingDays: weekdays,
+    },
+    resolver: zodResolver(schoolFormSchema),
+  });
+  const selectedDays = form.watch("workingDays");
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <section className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-normal">Create School</h1>
+        <p className="text-sm leading-6 text-muted-foreground">
+          Set up a shared school workspace when your personal timetable is ready for collaboration.
+        </p>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>School details</CardTitle>
+          <CardDescription>You will become the school owner.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="space-y-4"
+            onSubmit={form.handleSubmit((values) => createSchool.mutate(values))}
+          >
+            <Input placeholder="School name" {...form.register("name")} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input placeholder="Country" {...form.register("country")} />
+              <Input placeholder="Timezone" {...form.register("timezone")} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input placeholder="Academic year" {...form.register("academicYear")} />
+              <Input placeholder="Logo URL" {...form.register("logo")} />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Working days</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {weekdays.map((day) => (
+                  <label className="flex items-center gap-2 text-sm" key={day}>
+                    <Checkbox
+                      checked={selectedDays.includes(day)}
+                      onChange={(event) => {
+                        const nextDays = event.target.checked
+                          ? [...selectedDays, day]
+                          : selectedDays.filter((item) => item !== day);
+
+                        form.setValue("workingDays", nextDays, { shouldValidate: true });
+                      }}
+                    />
+                    {day}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <Button disabled={createSchool.isPending} type="submit">
+              {createSchool.isPending ? "Creating" : "Create school"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

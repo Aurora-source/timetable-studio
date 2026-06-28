@@ -4,6 +4,16 @@ export const databaseIdSchema = z.string().uuid();
 export const nullableDatabaseIdSchema = databaseIdSchema.nullable();
 
 export const databaseUserRoleSchema = z.enum(["Teacher", "Admin", "SuperAdmin"]);
+export const platformUserRoleSchema = z.enum([
+  "PersonalTeacher",
+  "Teacher",
+  "SchoolAdmin",
+  "SchoolOwner",
+  "PlatformAdmin",
+  "Admin",
+  "SuperAdmin",
+]);
+export const schoolMemberRoleSchema = z.enum(["SchoolOwner", "SchoolAdmin", "Teacher"]);
 export const roomTypeSchema = z.enum([
   "Classroom",
   "ComputerLab",
@@ -69,8 +79,44 @@ export const scheduleListQuerySchema = listQuerySchema.extend({
   status: scheduleStatusSchema.optional(),
 });
 
+export const globalSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(120),
+});
+
 export type ListQueryInput = z.infer<typeof listQuerySchema>;
 export type ScheduleListQueryInput = z.infer<typeof scheduleListQuerySchema>;
+export type GlobalSearchQueryInput = z.infer<typeof globalSearchQuerySchema>;
+
+export const schoolCreateSchema = z
+  .object({
+    academicYear: nonEmptyStringSchema.max(24),
+    country: z.string().trim().max(120).nullable().optional(),
+    logo: z.string().url().nullable().optional(),
+    name: nonEmptyStringSchema.max(180),
+    timezone: nonEmptyStringSchema.max(80).default("UTC"),
+    workingDays: z.array(dayOfWeekSchema).min(1).max(7),
+  })
+  .strict();
+
+export const schoolUpdateSchema = schoolCreateSchema.partial();
+
+export const invitationCreateSchema = z
+  .object({
+    email: z.string().email(),
+    role: schoolMemberRoleSchema.exclude(["SchoolOwner"]),
+  })
+  .strict();
+
+export const invitationAcceptSchema = z
+  .object({
+    token: nonEmptyStringSchema,
+  })
+  .strict();
+
+export type SchoolCreateInput = z.infer<typeof schoolCreateSchema>;
+export type SchoolUpdateInput = z.infer<typeof schoolUpdateSchema>;
+export type InvitationCreateInput = z.infer<typeof invitationCreateSchema>;
+export type InvitationAcceptInput = z.infer<typeof invitationAcceptSchema>;
 
 export const notificationListQuerySchema = listQuerySchema.extend({
   isRead: z.coerce.boolean().optional(),
@@ -118,6 +164,7 @@ export const scheduleRequestReviewSchema = z
 
 export const conflictCheckSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     scheduleId: nullableDatabaseIdSchema.optional(),
     teacherId: databaseIdSchema,
     classId: databaseIdSchema,
@@ -145,7 +192,7 @@ export const userCreateSchema = z
     email: z.string().email(),
     passwordHash: z.string().min(20).nullable().optional(),
     googleId: optionalNullableStringSchema,
-    role: databaseUserRoleSchema.default("Teacher"),
+    role: platformUserRoleSchema.default("PersonalTeacher"),
     isActive: z.boolean().default(true),
   })
   .strict();
@@ -154,6 +201,7 @@ export const userUpdateSchema = userCreateSchema.partial();
 
 export const teacherCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     userId: databaseIdSchema,
     fullName: nonEmptyStringSchema.max(160),
     employeeCode: nonEmptyStringSchema.max(64),
@@ -168,6 +216,7 @@ export const teacherUpdateSchema = teacherCreateSchema.partial();
 
 export const subjectCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     name: nonEmptyStringSchema.max(160),
     shortCode: nonEmptyStringSchema.max(32),
     color: colorSchema,
@@ -178,6 +227,7 @@ export const subjectUpdateSchema = subjectCreateSchema.partial();
 
 export const roomCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     roomNumber: nonEmptyStringSchema.max(64),
     building: nonEmptyStringSchema.max(120),
     capacity: z.number().int().min(1).max(1000),
@@ -189,6 +239,7 @@ export const roomUpdateSchema = roomCreateSchema.partial();
 
 export const classCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     name: nonEmptyStringSchema.max(80),
     section: nonEmptyStringSchema.max(16),
     academicYear: nonEmptyStringSchema.max(24),
@@ -218,6 +269,7 @@ export const timeSlotUpdateSchema = timeSlotBaseSchema.partial();
 
 export const scheduleCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     teacherId: databaseIdSchema,
     classId: databaseIdSchema,
     subjectId: databaseIdSchema,
@@ -233,6 +285,7 @@ export const scheduleUpdateSchema = scheduleCreateSchema.partial();
 
 export const scheduleRequestCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     scheduleId: nullableDatabaseIdSchema.optional(),
     teacherId: databaseIdSchema,
     proposedTeacherId: nullableDatabaseIdSchema.optional(),
@@ -254,6 +307,7 @@ export const legacyScheduleRequestUpdateSchema = scheduleRequestCreateSchema.par
 
 export const notificationCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     userId: databaseIdSchema,
     title: nonEmptyStringSchema.max(160),
     message: nonEmptyStringSchema,
@@ -266,6 +320,7 @@ export const notificationUpdateSchema = notificationCreateSchema.partial();
 
 export const auditLogCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     actorId: databaseIdSchema,
     entity: nonEmptyStringSchema.max(120),
     entityId: databaseIdSchema,
@@ -279,6 +334,7 @@ export const auditLogUpdateSchema = auditLogCreateSchema.partial();
 
 export const schoolSettingsCreateSchema = z
   .object({
+    schoolId: nullableDatabaseIdSchema.optional(),
     singletonKey: z.literal("default").default("default"),
     schoolName: nonEmptyStringSchema.max(180),
     workingDays: z.array(dayOfWeekSchema).min(1).max(7),

@@ -22,7 +22,14 @@ export type RefreshTokenPayload = z.infer<typeof refreshTokenPayloadSchema>;
 export type TokenSubject = {
   id: string;
   email: string;
-  role: "Teacher" | "Admin" | "SuperAdmin";
+  role:
+    | "PersonalTeacher"
+    | "Teacher"
+    | "SchoolAdmin"
+    | "SchoolOwner"
+    | "PlatformAdmin"
+    | "Admin"
+    | "SuperAdmin";
 };
 
 export const tokenSettings = {

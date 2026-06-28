@@ -1,6 +1,7 @@
 import { appRoutes } from "@school-scheduler/shared";
 import {
   BarChart3,
+  Building2,
   CalendarDays,
   Bell,
   BookOpen,
@@ -31,91 +32,103 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.dashboard,
     icon: LayoutDashboard,
     label: "Dashboard",
-    roles: ["Teacher", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "PlatformAdmin", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.schedule,
     icon: CalendarDays,
     label: "Schedule",
-    roles: ["Teacher", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+  },
+  {
+    href: appRoutes.createSchool,
+    icon: Building2,
+    label: "Create School",
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.myRequests,
     icon: FileClock,
     label: "My Requests",
-    roles: ["Teacher"],
+    roles: ["PersonalTeacher", "Teacher"],
   },
   {
     href: appRoutes.pendingApprovals,
     icon: ClipboardCheck,
     label: "Approvals",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.requestHistory,
     icon: History,
     label: "History",
-    roles: ["Teacher", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.notifications,
     icon: Bell,
     label: "Notifications",
-    roles: ["Teacher"],
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.teachers,
     icon: Users,
     label: "Teachers",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.classes,
     icon: BookOpen,
     label: "Classes",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.rooms,
     icon: DoorOpen,
     label: "Rooms",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.subjects,
     icon: BookOpen,
     label: "Subjects",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.analytics,
     icon: BarChart3,
     label: "Analytics",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.admin,
     icon: Shield,
     label: "Admin",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+  },
+  {
+    href: appRoutes.platform,
+    icon: Building2,
+    label: "Platform",
+    roles: ["PlatformAdmin", "SuperAdmin"],
   },
   {
     href: appRoutes.userManagement,
     icon: Users,
     label: "User Management",
-    roles: ["SuperAdmin"],
+    roles: ["PlatformAdmin", "SuperAdmin"],
   },
   {
     href: appRoutes.systemSettings,
     icon: SlidersHorizontal,
     label: "System Settings",
-    roles: ["SuperAdmin"],
+    roles: ["PlatformAdmin", "SuperAdmin"],
   },
   {
     href: appRoutes.settings,
     icon: Settings,
     label: "Settings",
-    roles: ["Admin", "SuperAdmin"],
+    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
 ];
 
@@ -129,9 +142,9 @@ export const getMobileNavigationForRole = (
 ): NavigationItem[] => {
   const navigation = getNavigationForRole(role);
   const preferredLabels =
-    role === "Teacher"
+    role === "Teacher" || role === "PersonalTeacher"
       ? ["Dashboard", "Schedule", "My Requests"]
-      : role === "SuperAdmin"
+      : role === "SuperAdmin" || role === "PlatformAdmin"
         ? ["Dashboard", "Approvals", "Analytics"]
         : ["Dashboard", "Approvals", "Schedule"];
 
@@ -143,7 +156,7 @@ export const getMobileNavigationForRole = (
       label: "Profile",
       href: appRoutes.profile,
       icon: UserCircle,
-      roles: ["Teacher", "Admin", "SuperAdmin"],
+      roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "PlatformAdmin", "Admin", "SuperAdmin"],
     },
   ];
 };

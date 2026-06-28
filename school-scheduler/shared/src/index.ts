@@ -1,6 +1,15 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["Visitor", "Teacher", "Admin", "SuperAdmin"]);
+export const userRoleSchema = z.enum([
+  "Visitor",
+  "PersonalTeacher",
+  "Teacher",
+  "SchoolAdmin",
+  "SchoolOwner",
+  "PlatformAdmin",
+  "Admin",
+  "SuperAdmin",
+]);
 
 export type UserRole = z.infer<typeof userRoleSchema>;
 
@@ -46,6 +55,10 @@ export const appRoutes = {
   myRequests: "/requests",
   pendingApprovals: "/approvals",
   requestHistory: "/requests/history",
+  createSchool: "/schools/new",
+  schools: "/schools",
+  platform: "/platform",
+  availability: "/availability",
   notifications: "/notifications",
   teachers: "/teachers",
   classes: "/classes",
@@ -68,6 +81,9 @@ export const apiRoutes = {
   rooms: "/api/rooms",
   subjects: "/api/subjects",
   schedules: "/api/schedules",
+  scheduleRequests: "/api/schedule-requests",
+  schools: "/api/schools",
+  invitations: "/api/invitations",
   timeslots: "/api/timeslots",
   notifications: "/api/notifications",
   analytics: "/api/analytics",

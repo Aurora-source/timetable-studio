@@ -14,6 +14,15 @@ The API is served from the Express app under `/api`. Responses use the shared en
 
 Errors use the shared failure shape with `error.code`, `error.message`, and optional `error.details`.
 
+## Tenant Scope
+
+All tenant-scoped endpoints read `X-School-Id`.
+
+- `X-School-Id: personal`: personal timetable mode (`schoolId = null`).
+- `X-School-Id: <uuid>`: school workspace.
+
+The service layer filters by the active scope and checks membership for school-managed writes.
+
 ## Authentication
 
 Schedule write endpoints require `Authorization: Bearer <accessToken>`.
@@ -23,8 +32,20 @@ Roles:
 - `Teacher`: can submit schedule requests and manage own pending requests.
 - `Admin`: can approve, reject, override conflicts, and publish schedules.
 - `SuperAdmin`: same schedule workflow access as Admin.
+- `PersonalTeacher`: personal timetable management without approval.
+- `SchoolOwner` and `SchoolAdmin`: school-managed timetable administration.
+- `PlatformAdmin`: platform visibility only; no school timetable edits.
 
-Read endpoints remain public for Phase 4A.
+Read endpoints are scoped by the active tenant context.
+
+## School Endpoints
+
+- `GET /api/schools`
+- `POST /api/schools`
+- `GET /api/schools/platform`
+- `POST /api/schools/:schoolId/invitations`
+- `POST /api/schools/invitations/accept`
+- `POST /api/schools/:schoolId/deactivate`
 
 ## Schedule Endpoints
 

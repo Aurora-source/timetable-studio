@@ -13,9 +13,18 @@ import { notificationsService } from "../notifications/notifications.service.js"
 import { conflictsService } from "../schedules/conflicts.service.js";
 import { ApiError } from "../../utils/api-error.js";
 import { emitRealtimeEvent } from "../../utils/realtime.js";
+import type { SchoolScope } from "../../utils/school-scope.js";
+import { assertSameSchool, requireSchoolMembership } from "../../utils/school-scope.js";
 
 type AuthActor = {
-  role: "Teacher" | "Admin" | "SuperAdmin";
+  role:
+    | "PersonalTeacher"
+    | "Teacher"
+    | "SchoolAdmin"
+    | "SchoolOwner"
+    | "PlatformAdmin"
+    | "Admin"
+    | "SuperAdmin";
   userId: string;
 };
 
@@ -70,7 +79,22 @@ const toJson = (value: unknown): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 const isAdminActor = (actor: AuthActor): boolean =>
-  actor.role === "Admin" || actor.role === "SuperAdmin";
+  actor.role === "SchoolAdmin" ||
+  actor.role === "SchoolOwner" ||
+  actor.role === "Admin" ||
+  actor.role === "SuperAdmin";
+
+const requireScopeAccess = async (actor: AuthActor, scope: SchoolScope): Promise<void> => {
+  if (!scope.schoolId) {
+    return;
+  }
+
+  await requireSchoolMembership({
+    allowedRoles: isAdminActor(actor) ? ["SchoolOwner", "SchoolAdmin"] : undefined,
+    schoolId: scope.schoolId,
+    userId: actor.userId,
+  });
+};
 
 const getTeacherProfile = async (userId: string) => {
   const prisma = await getPrisma();
@@ -191,6 +215,7 @@ const resolveRequestScheduleInput = (
     classId,
     dayOfWeek,
     roomId,
+    schoolId: request.schoolId,
     scheduleId: request.scheduleId,
     subjectId,
     teacherId,
@@ -217,10 +242,13 @@ const rejectConflicts = async (
 export const scheduleRequestsService = {
   listScheduleRequests: async (
     actor: AuthActor,
+    scope: SchoolScope,
     { limit, offset, requestStatus, teacherId }: ScheduleRequestListQueryInput,
   ) => {
     const prisma = await getPrisma();
     const ownTeacher = isAdminActor(actor) ? null : await requireTeacherProfile(actor);
+
+    await requireScopeAccess(actor, scope);
 
     return prisma.scheduleRequest.findMany({
       include: scheduleRequestInclude,
@@ -231,12 +259,13 @@ export const scheduleRequestsService = {
       take: limit,
       where: {
         requestStatus,
+        schoolId: scope.schoolId,
         teacherId: ownTeacher?.id ?? teacherId,
       },
     });
   },
 
-  getScheduleRequest: async (actor: AuthActor, requestId: string) => {
+  getScheduleRequest: async (actor: AuthActor, requestId: string, scope: SchoolScope) => {
     const request = await requirePendingRequest(requestId).catch(async (error: unknown) => {
       const prisma = await getPrisma();
       const closedRequest = await prisma.scheduleRequest.findUnique({
@@ -257,6 +286,8 @@ export const scheduleRequestsService = {
       await ensureCanModifyRequest(actor, request);
     }
 
+    assertSameSchool(request.schoolId, scope);
+
     return request;
   },
 
@@ -264,12 +295,15 @@ export const scheduleRequestsService = {
     actor,
     input,
     ipAddress,
+    scope,
   }: {
     actor: AuthActor;
     input: ScheduleRequestMutationInput;
     ipAddress?: string;
+    scope: SchoolScope;
   }) => {
     const prisma = await getPrisma();
+    await requireScopeAccess(actor, scope);
     const teacher = isAdminActor(actor)
       ? input.proposedTeacherId
         ? { id: input.proposedTeacherId }
@@ -300,6 +334,7 @@ export const scheduleRequestsService = {
       proposedSubjectId: input.proposedSubjectId ?? null,
       proposedTeacherId: input.proposedTeacherId ?? teacher.id,
       proposedTimeSlotId: input.proposedTimeSlotId ?? null,
+      schoolId: scope.schoolId,
     } as IncludedScheduleRequest;
 
     await rejectConflicts(resolveRequestScheduleInput(draftRequest), isAdminActor(actor));
@@ -315,6 +350,7 @@ export const scheduleRequestsService = {
         proposedTimeSlotId: input.proposedTimeSlotId,
         reason: input.reason,
         scheduleId: input.scheduleId,
+        schoolId: scope.schoolId,
         teacherId: teacher.id,
       },
       include: scheduleRequestInclude,
@@ -323,6 +359,7 @@ export const scheduleRequestsService = {
     await Promise.all([
       notificationsService.createAdminNotifications({
         message: `${request.teacher.fullName} submitted a schedule change request.`,
+        schoolId: scope.schoolId,
         title: "New schedule request",
         type: "Request",
       }),
@@ -332,6 +369,7 @@ export const scheduleRequestsService = {
         entity: "ScheduleRequest",
         entityId: request.id,
         ipAddress,
+        schoolId: scope.schoolId,
         newData: toJson(request),
         reason: input.reason,
       }),
@@ -347,16 +385,19 @@ export const scheduleRequestsService = {
     input,
     ipAddress,
     requestId,
+    scope,
   }: {
     actor: AuthActor;
     input: ScheduleRequestUpdateInput;
     ipAddress?: string;
     requestId: string;
+    scope: SchoolScope;
   }) => {
     const prisma = await getPrisma();
     const currentRequest = await requirePendingRequest(requestId);
 
     await ensureCanModifyRequest(actor, currentRequest);
+    assertSameSchool(currentRequest.schoolId, scope);
 
     const request = await prisma.scheduleRequest.update({
       data: input,
@@ -372,6 +413,7 @@ export const scheduleRequestsService = {
       entity: "ScheduleRequest",
       entityId: request.id,
       ipAddress,
+      schoolId: scope.schoolId,
       newData: toJson(request),
       previousData: toJson(currentRequest),
       reason: input.reason,
@@ -386,15 +428,18 @@ export const scheduleRequestsService = {
     actor,
     ipAddress,
     requestId,
+    scope,
   }: {
     actor: AuthActor;
     ipAddress?: string;
     requestId: string;
+    scope: SchoolScope;
   }) => {
     const prisma = await getPrisma();
     const currentRequest = await requirePendingRequest(requestId);
 
     await ensureCanModifyRequest(actor, currentRequest);
+    assertSameSchool(currentRequest.schoolId, scope);
 
     const request = await prisma.scheduleRequest.update({
       data: {
@@ -414,6 +459,7 @@ export const scheduleRequestsService = {
       entity: "ScheduleRequest",
       entityId: request.id,
       ipAddress,
+      schoolId: scope.schoolId,
       newData: toJson(request),
       previousData: toJson(currentRequest),
       reason: "Cancelled by requester.",
@@ -429,11 +475,13 @@ export const scheduleRequestsService = {
     input,
     ipAddress,
     requestId,
+    scope,
   }: {
     actor: AuthActor;
     input: ScheduleRequestReviewInput;
     ipAddress?: string;
     requestId: string;
+    scope: SchoolScope;
   }) => {
     if (!isAdminActor(actor)) {
       throw new ApiError(403, "SCHEDULE_REQUEST_FORBIDDEN", "Only admins can approve requests.");
@@ -441,6 +489,8 @@ export const scheduleRequestsService = {
 
     const prisma = await getPrisma();
     const currentRequest = await requirePendingRequest(requestId);
+    await requireScopeAccess(actor, scope);
+    assertSameSchool(currentRequest.schoolId, scope);
     const scheduleInput = resolveRequestScheduleInput(currentRequest, input);
 
     await rejectConflicts(scheduleInput, input.overrideConflicts);
@@ -478,6 +528,7 @@ export const scheduleRequestsService = {
             subjectId: scheduleInput.subjectId,
             teacherId: scheduleInput.teacherId,
             timeSlotId: scheduleInput.timeSlotId,
+            schoolId: scope.schoolId,
           },
           include: {
             class: true,
@@ -512,6 +563,7 @@ export const scheduleRequestsService = {
     await Promise.all([
       notificationsService.createNotification({
         message: input.comments ?? "Your schedule request was approved.",
+        schoolId: scope.schoolId,
         title: "Schedule approved",
         type: "Success",
         userId: request.teacher.userId,
@@ -522,6 +574,7 @@ export const scheduleRequestsService = {
         entity: "ScheduleRequest",
         entityId: request.id,
         ipAddress,
+        schoolId: scope.schoolId,
         newData: toJson({ request, schedule: updatedSchedule }),
         previousData: toJson(currentRequest),
         reason: input.comments,
@@ -542,11 +595,13 @@ export const scheduleRequestsService = {
     input,
     ipAddress,
     requestId,
+    scope,
   }: {
     actor: AuthActor;
     input: ScheduleRequestReviewInput;
     ipAddress?: string;
     requestId: string;
+    scope: SchoolScope;
   }) => {
     if (!isAdminActor(actor)) {
       throw new ApiError(403, "SCHEDULE_REQUEST_FORBIDDEN", "Only admins can reject requests.");
@@ -554,6 +609,8 @@ export const scheduleRequestsService = {
 
     const prisma = await getPrisma();
     const currentRequest = await requirePendingRequest(requestId);
+    await requireScopeAccess(actor, scope);
+    assertSameSchool(currentRequest.schoolId, scope);
     const request = await prisma.scheduleRequest.update({
       data: {
         comments: input.comments,
@@ -570,6 +627,7 @@ export const scheduleRequestsService = {
     await Promise.all([
       notificationsService.createNotification({
         message: input.comments ?? "Your schedule request was rejected.",
+        schoolId: scope.schoolId,
         title: "Schedule rejected",
         type: "Warning",
         userId: request.teacher.userId,
@@ -580,6 +638,7 @@ export const scheduleRequestsService = {
         entity: "ScheduleRequest",
         entityId: request.id,
         ipAddress,
+        schoolId: scope.schoolId,
         newData: toJson(request),
         previousData: toJson(currentRequest),
         reason: input.comments,

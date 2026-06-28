@@ -4,15 +4,18 @@ import { getPrisma } from "../../config/prisma.js";
 import type { NotificationListQueryInput } from "../../database/database.schemas.js";
 import { ApiError } from "../../utils/api-error.js";
 import { emitRealtimeEvent } from "../../utils/realtime.js";
+import type { SchoolScope } from "../../utils/school-scope.js";
 
 export const notificationsService = {
   createNotification: async ({
     message,
+    schoolId,
     title,
     type = "Info",
     userId,
   }: {
     message: string;
+    schoolId?: string | null;
     title: string;
     type?: NotificationType;
     userId: string;
@@ -21,6 +24,7 @@ export const notificationsService = {
     const notification = await prisma.notification.create({
       data: {
         message,
+        schoolId,
         title,
         type,
         userId,
@@ -34,10 +38,12 @@ export const notificationsService = {
 
   createAdminNotifications: async ({
     message,
+    schoolId,
     title,
     type = "Request",
   }: {
     message: string;
+    schoolId?: string | null;
     title: string;
     type?: NotificationType;
   }) => {
@@ -58,6 +64,7 @@ export const notificationsService = {
       admins.map((admin) =>
         notificationsService.createNotification({
           message,
+          schoolId,
           title,
           type,
           userId: admin.id,
@@ -69,6 +76,7 @@ export const notificationsService = {
   listNotifications: async (
     userId: string,
     { isRead, limit, offset }: NotificationListQueryInput,
+    scope: SchoolScope,
   ) => {
     const prisma = await getPrisma();
 
@@ -80,6 +88,7 @@ export const notificationsService = {
       take: limit,
       where: {
         isRead,
+        schoolId: scope.schoolId,
         userId,
       },
     });

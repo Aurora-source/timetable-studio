@@ -11,6 +11,7 @@ import {
 import { ApiError } from "../../utils/api-error.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
+import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
 import { conflictsService } from "../schedules/conflicts.service.js";
 import { scheduleRequestsService } from "./schedule-requests.service.js";
 
@@ -32,7 +33,11 @@ export const listScheduleRequestsController: RequestHandler = asyncHandler(
   async (request, response) => {
     const actor = getActor(request);
     const query = scheduleRequestListQuerySchema.parse(request.query);
-    const requests = await scheduleRequestsService.listScheduleRequests(actor, query);
+    const requests = await scheduleRequestsService.listScheduleRequests(
+      actor,
+      getSchoolScopeFromRequest(request),
+      query,
+    );
 
     sendData(response, request, requests);
   },
@@ -45,6 +50,7 @@ export const getScheduleRequestController: RequestHandler = asyncHandler(
     const scheduleRequest = await scheduleRequestsService.getScheduleRequest(
       actor,
       requestId,
+      getSchoolScopeFromRequest(request),
     );
 
     sendData(response, request, scheduleRequest);
@@ -59,6 +65,7 @@ export const createScheduleRequestController: RequestHandler = asyncHandler(
       actor,
       input,
       ipAddress: getIpAddress(request),
+      scope: getSchoolScopeFromRequest(request),
     });
 
     sendData(response, request, scheduleRequest, 201);
@@ -75,6 +82,7 @@ export const updateScheduleRequestController: RequestHandler = asyncHandler(
       input,
       ipAddress: getIpAddress(request),
       requestId,
+      scope: getSchoolScopeFromRequest(request),
     });
 
     sendData(response, request, scheduleRequest);
@@ -89,6 +97,7 @@ export const cancelScheduleRequestController: RequestHandler = asyncHandler(
       actor,
       ipAddress: getIpAddress(request),
       requestId,
+      scope: getSchoolScopeFromRequest(request),
     });
 
     sendData(response, request, scheduleRequest);
@@ -105,6 +114,7 @@ export const approveScheduleRequestController: RequestHandler = asyncHandler(
       input,
       ipAddress: getIpAddress(request),
       requestId,
+      scope: getSchoolScopeFromRequest(request),
     });
 
     sendData(response, request, result);
@@ -121,6 +131,7 @@ export const rejectScheduleRequestController: RequestHandler = asyncHandler(
       input,
       ipAddress: getIpAddress(request),
       requestId,
+      scope: getSchoolScopeFromRequest(request),
     });
 
     sendData(response, request, scheduleRequest);
@@ -130,7 +141,10 @@ export const rejectScheduleRequestController: RequestHandler = asyncHandler(
 export const checkScheduleConflictsController: RequestHandler = asyncHandler(
   async (request, response) => {
     const input = conflictCheckSchema.parse(request.body);
-    const conflicts = await conflictsService.checkScheduleConflicts(input);
+    const conflicts = await conflictsService.checkScheduleConflicts({
+      ...input,
+      schoolId: getSchoolScopeFromRequest(request).schoolId,
+    });
 
     sendData(response, request, {
       conflicts,

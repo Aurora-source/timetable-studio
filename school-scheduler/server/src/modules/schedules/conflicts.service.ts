@@ -41,9 +41,9 @@ export const conflictsService = {
   ): Promise<ScheduleConflict[]> => {
     const prisma = await getPrisma();
     const [settings, timeSlot, schedules] = await Promise.all([
-      prisma.schoolSettings.findUnique({
+      prisma.schoolSettings.findFirst({
         where: {
-          singletonKey: "default",
+          schoolId: input.schoolId ?? null,
         },
       }),
       prisma.timeSlot.findUnique({
@@ -55,6 +55,7 @@ export const conflictsService = {
         include: conflictScheduleInclude,
         where: {
           dayOfWeek: input.dayOfWeek,
+          schoolId: input.schoolId ?? null,
           status: "Published",
           timeSlotId: input.timeSlotId,
         },

@@ -24,6 +24,7 @@ vi.mock("../../config/prisma.js", () => ({
 }));
 
 const mockedGetPrisma = vi.mocked(getPrisma);
+const personalScope = { schoolId: null };
 
 type ScheduleActor = {
   email: string;
@@ -66,7 +67,7 @@ type ScheduleWhereInput = {
 
 type TestPrismaClient = {
   schoolSettings: {
-    findUnique: (input: { where: { singletonKey?: string } }) => Promise<SchoolSettings | null>;
+    findFirst: (input: { where: { schoolId?: string | null } }) => Promise<SchoolSettings | null>;
   };
   schedule: {
     create: (input: {
@@ -123,6 +124,7 @@ const makeTeacher = (userId: string, overrides: Partial<Teacher> = {}): Teacher 
   fullName: overrides.fullName ?? "Demo Teacher",
   id: overrides.id ?? randomUUID(),
   phone: overrides.phone ?? null,
+  schoolId: overrides.schoolId ?? null,
   updatedAt: now(),
   userId,
 });
@@ -132,6 +134,7 @@ const makeSubject = (overrides: Partial<Subject> = {}): Subject => ({
   createdAt: now(),
   id: overrides.id ?? randomUUID(),
   name: overrides.name ?? "Mathematics",
+  schoolId: overrides.schoolId ?? null,
   shortCode: overrides.shortCode ?? "MATH",
   updatedAt: now(),
 });
@@ -143,6 +146,7 @@ const makeRoom = (overrides: Partial<Room> = {}): Room => ({
   id: overrides.id ?? randomUUID(),
   roomNumber: overrides.roomNumber ?? "101",
   roomType: overrides.roomType ?? RoomType.Classroom,
+  schoolId: overrides.schoolId ?? null,
   updatedAt: now(),
 });
 
@@ -151,6 +155,7 @@ const makeClass = (overrides: Partial<SchoolClass> = {}): SchoolClass => ({
   createdAt: now(),
   id: overrides.id ?? randomUUID(),
   name: overrides.name ?? "10-A",
+  schoolId: overrides.schoolId ?? null,
   section: overrides.section ?? "A",
   updatedAt: now(),
 });
@@ -170,6 +175,7 @@ const makeSchoolSettings = (overrides: Partial<SchoolSettings> = {}): SchoolSett
   createdAt: now(),
   defaultPeriodLength: overrides.defaultPeriodLength ?? 45,
   id: overrides.id ?? randomUUID(),
+  schoolId: overrides.schoolId ?? null,
   schoolName: overrides.schoolName ?? "Demo School",
   singletonKey: overrides.singletonKey ?? "default",
   timezone: overrides.timezone ?? "UTC",
@@ -211,6 +217,7 @@ const createScheduleFromInput = (
     notes: input.notes ?? null,
     room: findRequired(database.rooms, input.roomId, "Room"),
     roomId: input.roomId,
+    schoolId: input.schoolId ?? null,
     status: input.status ?? ScheduleStatus.Published,
     subject: findRequired(database.subjects, input.subjectId, "Subject"),
     subjectId: input.subjectId,
@@ -256,7 +263,7 @@ const applyScheduleMutation = (
 
 const createScheduleTestPrisma = (database: ScheduleTestDatabase): TestPrismaClient => ({
   schoolSettings: {
-    findUnique: async () => database.schoolSettings,
+    findFirst: async () => database.schoolSettings,
   },
   schedule: {
     create: async ({ data }) => {
@@ -412,10 +419,14 @@ describe("schedulesService", () => {
   it("creates published schedules for admins", async () => {
     const { actors, baseInput, database, records } = setupScheduleTest();
 
-    const schedule = await schedulesService.createSchedule(actors.admin, {
-      ...baseInput,
-      teacherId: records.otherTeacher.id,
-    });
+    const schedule = await schedulesService.createSchedule(
+      actors.admin,
+      {
+        ...baseInput,
+        teacherId: records.otherTeacher.id,
+      },
+      personalScope,
+    );
 
     expect(schedule.teacherId).toBe(records.otherTeacher.id);
     expect(schedule.status).toBe(ScheduleStatus.Published);
@@ -426,7 +437,7 @@ describe("schedulesService", () => {
     const { actors, baseInput } = setupScheduleTest();
 
     await expect(
-      schedulesService.createSchedule(actors.teacher, baseInput),
+      schedulesService.createSchedule(actors.teacher, baseInput, { schoolId: "11111111-1111-4111-8111-111111111111" }),
     ).rejects.toMatchObject({
       code: "SCHEDULE_REQUIRES_APPROVAL",
       statusCode: 403,
@@ -435,12 +446,17 @@ describe("schedulesService", () => {
 
   it("blocks teachers from updating schedules directly", async () => {
     const { actors, baseInput } = setupScheduleTest();
-    const schedule = await schedulesService.createSchedule(actors.admin, baseInput);
+    const schedule = await schedulesService.createSchedule(actors.admin, baseInput, personalScope);
 
     await expect(
-      schedulesService.updateSchedule(actors.teacher, schedule.id, {
-        notes: "Bring calculators.",
-      }),
+      schedulesService.updateSchedule(
+        actors.teacher,
+        schedule.id,
+        {
+          notes: "Bring calculators.",
+        },
+        { schoolId: "11111111-1111-4111-8111-111111111111" },
+      ),
     ).rejects.toMatchObject({
       code: "SCHEDULE_REQUIRES_APPROVAL",
       statusCode: 403,
@@ -449,10 +465,14 @@ describe("schedulesService", () => {
 
   it("blocks teachers from deleting schedules directly", async () => {
     const { actors, baseInput } = setupScheduleTest();
-    const schedule = await schedulesService.createSchedule(actors.admin, baseInput);
+    const schedule = await schedulesService.createSchedule(actors.admin, baseInput, personalScope);
 
     await expect(
-      schedulesService.deleteSchedule(actors.teacher, schedule.id),
+      schedulesService.deleteSchedule(
+        actors.teacher,
+        schedule.id,
+        { schoolId: "11111111-1111-4111-8111-111111111111" },
+      ),
     ).rejects.toMatchObject({
       code: "SCHEDULE_REQUIRES_APPROVAL",
       statusCode: 403,
@@ -461,9 +481,9 @@ describe("schedulesService", () => {
 
   it("deletes schedules for admins", async () => {
     const { actors, baseInput, database } = setupScheduleTest();
-    const schedule = await schedulesService.createSchedule(actors.admin, baseInput);
+    const schedule = await schedulesService.createSchedule(actors.admin, baseInput, personalScope);
 
-    await schedulesService.deleteSchedule(actors.admin, schedule.id);
+    await schedulesService.deleteSchedule(actors.admin, schedule.id, personalScope);
 
     expect(database.schedules).toHaveLength(0);
   });
@@ -471,7 +491,7 @@ describe("schedulesService", () => {
   it("filters schedules by subject and time slot", async () => {
     const { actors, baseInput } = setupScheduleTest();
 
-    await schedulesService.createSchedule(actors.admin, baseInput);
+    await schedulesService.createSchedule(actors.admin, baseInput, personalScope);
 
     const matchingSchedules = await schedulesService.listSchedules({
       limit: 100,
@@ -479,7 +499,7 @@ describe("schedulesService", () => {
       status: ScheduleStatus.Published,
       subjectId: baseInput.subjectId,
       timeSlotId: baseInput.timeSlotId,
-    });
+    }, personalScope);
 
     expect(matchingSchedules).toHaveLength(1);
   });
@@ -487,10 +507,10 @@ describe("schedulesService", () => {
   it("rejects direct admin writes with schedule conflicts", async () => {
     const { actors, baseInput } = setupScheduleTest();
 
-    await schedulesService.createSchedule(actors.admin, baseInput);
+    await schedulesService.createSchedule(actors.admin, baseInput, personalScope);
 
     await expect(
-      schedulesService.createSchedule(actors.admin, baseInput),
+      schedulesService.createSchedule(actors.admin, baseInput, personalScope),
     ).rejects.toMatchObject({
       code: "SCHEDULE_CONFLICT",
       statusCode: 409,

@@ -72,6 +72,7 @@ const createRequestRecord = () => ({
     notes: null,
     room: { id: "44444444-4444-4444-8444-444444444444", roomNumber: "101" },
     roomId: "44444444-4444-4444-8444-444444444444",
+    schoolId: null,
     subject: { id: "55555555-5555-4555-8555-555555555555", name: "Math" },
     subjectId: "55555555-5555-4555-8555-555555555555",
     teacher: {
@@ -87,6 +88,7 @@ const createRequestRecord = () => ({
     timeSlotId: "66666666-6666-4666-8666-666666666666",
   },
   scheduleId: "77777777-7777-4777-8777-777777777777",
+  schoolId: null,
   teacher: {
     fullName: "Ada Lovelace",
     id: "22222222-2222-4222-8222-222222222222",
@@ -147,12 +149,13 @@ describe("scheduleRequestsService", () => {
         role: "Admin",
         userId: "99999999-9999-4999-8999-999999999999",
       },
-      input: {
-        comments: "Approved.",
-        overrideConflicts: false,
-      },
-      requestId: "11111111-1111-4111-8111-111111111111",
-    });
+        input: {
+          comments: "Approved.",
+          overrideConflicts: false,
+        },
+        requestId: "11111111-1111-4111-8111-111111111111",
+        scope: { schoolId: null },
+      });
 
     expect(prisma.schedule.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -196,6 +199,7 @@ describe("scheduleRequestsService", () => {
           overrideConflicts: false,
         },
         requestId: "11111111-1111-4111-8111-111111111111",
+        scope: { schoolId: null },
       }),
     ).rejects.toMatchObject({
       code: "SCHEDULE_REQUEST_FORBIDDEN",

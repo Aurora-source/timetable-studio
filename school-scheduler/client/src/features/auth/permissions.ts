@@ -5,6 +5,10 @@ export type Permission =
 
 const rolePermissions: Record<AuthRole, Permission[]> = {
   Admin: ["manage:school", "view:analytics", "view:schedule"],
+  PersonalTeacher: ["view:schedule"],
+  PlatformAdmin: ["manage:school", "manage:users", "view:analytics", "view:schedule"],
+  SchoolAdmin: ["manage:school", "view:analytics", "view:schedule"],
+  SchoolOwner: ["manage:school", "manage:users", "view:analytics", "view:schedule"],
   SuperAdmin: ["manage:school", "manage:users", "view:analytics", "view:schedule"],
   Teacher: ["view:schedule"],
 };
@@ -20,4 +24,7 @@ export const hasPermission = (
 ): boolean => Boolean(role && rolePermissions[role].includes(permission));
 
 export const isAdminRole = (role: AuthRole | null | undefined): boolean =>
-  hasRole(role, ["Admin", "SuperAdmin"]);
+  hasRole(role, ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]);
+
+export const isPlatformAdminRole = (role: AuthRole | null | undefined): boolean =>
+  hasRole(role, ["PlatformAdmin", "SuperAdmin"]);

@@ -2,6 +2,7 @@ import type { AuditAction, Prisma } from "@prisma/client";
 
 import { getPrisma } from "../../config/prisma.js";
 import type { AuditLogListQueryInput } from "../../database/database.schemas.js";
+import type { SchoolScope } from "../../utils/school-scope.js";
 
 export const auditService = {
   createAuditLog: async ({
@@ -13,6 +14,7 @@ export const auditService = {
     newData,
     previousData,
     reason,
+    schoolId,
   }: {
     action: AuditAction;
     actorId: string;
@@ -22,6 +24,7 @@ export const auditService = {
     newData?: Prisma.InputJsonValue;
     previousData?: Prisma.InputJsonValue;
     reason?: string | null;
+    schoolId?: string | null;
   }) => {
     const prisma = await getPrisma();
 
@@ -31,6 +34,7 @@ export const auditService = {
         actorId,
         entity,
         entityId,
+        schoolId,
         newData: {
           data: newData ?? null,
           ipAddress: ipAddress ?? null,
@@ -41,7 +45,10 @@ export const auditService = {
     });
   },
 
-  listAuditLogs: async ({ entity, entityId, limit, offset }: AuditLogListQueryInput) => {
+  listAuditLogs: async (
+    { entity, entityId, limit, offset }: AuditLogListQueryInput,
+    scope: SchoolScope,
+  ) => {
     const prisma = await getPrisma();
 
     return prisma.auditLog.findMany({
@@ -62,6 +69,7 @@ export const auditService = {
       where: {
         entity,
         entityId,
+        schoolId: scope.schoolId,
       },
     });
   },
