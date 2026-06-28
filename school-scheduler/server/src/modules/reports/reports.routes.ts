@@ -1,0 +1,3 @@
+import { createModuleRouter } from "../../utils/create-module-router.js";
+
+export const reportsRouter = createModuleRouter("reports");

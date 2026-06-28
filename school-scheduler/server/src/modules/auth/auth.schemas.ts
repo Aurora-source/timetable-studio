@@ -1,0 +1,18 @@
+import { z } from "zod";
+
+export const emailPasswordLoginSchema = z.object({
+  email: z.string().email().trim().toLowerCase(),
+  password: z.string().min(1).max(256),
+});
+
+export const googleLoginSchema = z.object({
+  idToken: z.string().min(1),
+});
+
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().min(1),
+});
+
+export type EmailPasswordLoginInput = z.infer<typeof emailPasswordLoginSchema>;
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
