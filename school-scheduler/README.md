@@ -1,13 +1,13 @@
 # School Scheduler
 
-Production-ready foundation for a School Timetable Management System. This scaffold focuses on structure, tooling, authentication placeholders, routing, and deployment readiness. Timetable business logic is intentionally not implemented yet.
+Production-ready foundation for a School Timetable Management System. The app now includes the core database layer, backend authentication, frontend session management, and direct timetable CRUD for published schedules.
 
 ## Stack
 
 - React 19, Vite, TypeScript, TailwindCSS v4, shadcn-style UI primitives
 - TanStack Query, React Router, React Hook Form, Zod
-- Express, TypeScript, Passport.js, JWT placeholders, Socket.IO
-- Prisma ORM with PostgreSQL schema, migrations, seed data, and read-only APIs
+- Express, TypeScript, Passport.js, JWT authentication, Socket.IO
+- Prisma ORM with PostgreSQL schema, migrations, seed data, and schedule CRUD APIs
 - pnpm workspace, ESLint, Prettier, Husky, lint-staged
 - PM2, Nginx, Cloudflare deployment path
 
@@ -95,7 +95,7 @@ school-scheduler/
 - audit
 - reports
 
-Auth routes validate request shapes and return scaffold responses only. The Phase 2 database resources expose read-only GET endpoints.
+Authentication is fully implemented for email/password, Google ID tokens, JWT access tokens, refresh token rotation, logout, and role middleware.
 
 ## Prisma
 
@@ -108,17 +108,22 @@ pnpm --filter @school-scheduler/server prisma:deploy
 pnpm --filter @school-scheduler/server prisma:seed
 ```
 
-Read-only endpoints:
+Core resource endpoints:
 
 - `GET /api/users`
 - `GET /api/teachers`
 - `GET /api/classes`
 - `GET /api/rooms`
 - `GET /api/subjects`
-- `GET /api/schedules`
 - `GET /api/timeslots`
+- `GET /api/schedules`
+- `GET /api/schedules/:id`
+- `POST /api/schedules`
+- `PUT /api/schedules/:id`
+- `DELETE /api/schedules/:id`
 
 See [docs/database.md](./docs/database.md) for the ER diagram, relationship notes, and index strategy.
+See [docs/api.md](./docs/api.md) and [docs/scheduling.md](./docs/scheduling.md) for the timetable CRUD API and frontend scheduling architecture.
 
 ## No Containers
 

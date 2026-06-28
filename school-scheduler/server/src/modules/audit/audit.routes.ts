@@ -1,3 +1,8 @@
-import { createModuleRouter } from "../../utils/create-module-router.js";
+import { Router } from "express";
 
-export const auditRouter = createModuleRouter("audit");
+import { requireAdmin } from "../../middleware/auth.middleware.js";
+import { listAuditLogsController } from "./audit.controller.js";
+
+export const auditRouter = Router();
+
+auditRouter.get("/", requireAdmin, listAuditLogsController);

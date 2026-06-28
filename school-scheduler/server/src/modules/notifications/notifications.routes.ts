@@ -1,3 +1,12 @@
-import { createModuleRouter } from "../../utils/create-module-router.js";
+import { Router } from "express";
 
-export const notificationsRouter = createModuleRouter("notifications");
+import { requireAuth } from "../../middleware/auth.middleware.js";
+import {
+  listNotificationsController,
+  markNotificationReadController,
+} from "./notifications.controller.js";
+
+export const notificationsRouter = Router();
+
+notificationsRouter.get("/", requireAuth, listNotificationsController);
+notificationsRouter.put("/:id/read", requireAuth, markNotificationReadController);

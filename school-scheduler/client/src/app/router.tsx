@@ -11,9 +11,13 @@ import { ForbiddenPage } from "@/pages/Forbidden";
 import { LandingPage } from "@/pages/Landing";
 import { LoginPage } from "@/pages/Login";
 import { LoadingPage } from "@/pages/Loading";
+import { MyRequestsPage } from "@/pages/MyRequests";
 import { NotFoundPage } from "@/pages/NotFound";
 import { NotificationsPage } from "@/pages/Notifications";
+import { PendingApprovalsPage } from "@/pages/PendingApprovals";
 import { ProfilePage } from "@/pages/Profile";
+import { RequestDetailsPage } from "@/pages/RequestDetails";
+import { RequestHistoryPage } from "@/pages/RequestHistory";
 import { RoomsPage } from "@/pages/Rooms";
 import { SchedulePage } from "@/pages/Schedule";
 import { ServerErrorPage } from "@/pages/ServerError";
@@ -69,9 +73,29 @@ export const router = createBrowserRouter([
       },
       {
         path: childPath(appRoutes.notifications),
+        element: <NotificationsPage />,
+      },
+      {
+        path: childPath(appRoutes.myRequests),
         element: (
           <RoleGuard allowedRoles={["Teacher"]}>
-            <NotificationsPage />
+            <MyRequestsPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: "requests/:requestId",
+        element: <RequestDetailsPage />,
+      },
+      {
+        path: childPath(appRoutes.requestHistory),
+        element: <RequestHistoryPage />,
+      },
+      {
+        path: childPath(appRoutes.pendingApprovals),
+        element: (
+          <RoleGuard allowedRoles={["Admin", "SuperAdmin"]}>
+            <PendingApprovalsPage />
           </RoleGuard>
         ),
       },

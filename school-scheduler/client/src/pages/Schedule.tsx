@@ -1,4 +1,9 @@
-import { CalendarDays, Download } from "lucide-react";
+import type { EventClickArg } from "@fullcalendar/core";
+import interactionPlugin, { type DateClickArg } from "@fullcalendar/interaction";
+import FullCalendar from "@fullcalendar/react";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -8,66 +13,575 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/features/auth/auth-context";
+import type { AuthRole } from "@/features/auth/auth-types";
+import { isAdminRole } from "@/features/auth/permissions";
+import { DeleteScheduleDialog } from "@/features/schedules/DeleteScheduleDialog";
+import { ScheduleDialog } from "@/features/schedules/ScheduleDialog";
+import {
+  useCreateSchedule,
+  useCreateScheduleRequest,
+  useConflicts,
+  useDeleteSchedule,
+  useScheduleResources,
+  useSchedules,
+  useUpdateSchedule,
+} from "@/features/schedules/schedule-hooks";
+import { ApiClientError } from "@/lib/api";
+import {
+  dayFromDate,
+  findTimeSlotForTime,
+  formatTimeSlot,
+  scheduleToEvent,
+  scheduleToFormValues,
+  timeFromDate,
+  weekdays,
+} from "@/features/schedules/schedule-utils";
+import type {
+  ScheduleEntry,
+  ScheduleFilters,
+  ScheduleFormValues,
+  ScheduleConflict,
+} from "@/features/schedules/schedule-types";
 
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const periods = ["08:00", "09:00", "10:15", "11:15", "13:00", "14:00"];
+type ScheduleViewMode = "teacher" | "class" | "room";
 
-export const SchedulePage = () => (
-  <div className="space-y-6">
-    <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-normal">Schedule</h1>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Responsive schedule surface prepared for FullCalendar, PDF export, and real-time
-          updates.
-        </p>
-      </div>
-      <Button type="button">
-        <Download aria-hidden="true" size={16} />
-        Export PDF
-      </Button>
-    </section>
+const viewOptions = [
+  { label: "Teacher", value: "teacher" },
+  { label: "Class", value: "class" },
+  { label: "Room", value: "room" },
+] satisfies Array<{ label: string; value: ScheduleViewMode }>;
 
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
-            <CalendarDays aria-hidden="true" size={18} />
-          </span>
-          <div>
-            <CardTitle>Weekly View</CardTitle>
-            <CardDescription>Calendar integration placeholder</CardDescription>
-          </div>
+const getCanEditSchedule = (
+  schedule: ScheduleEntry | null,
+  role: AuthRole | undefined,
+  ownTeacherId: string | undefined,
+): boolean => {
+  if (!schedule) {
+    return false;
+  }
+
+  if (isAdminRole(role)) {
+    return true;
+  }
+
+  return Boolean(ownTeacherId && schedule.teacherId === ownTeacherId);
+};
+
+export const SchedulePage = () => {
+  const { user } = useAuth();
+  const resources = useScheduleResources();
+  const createSchedule = useCreateSchedule();
+  const createScheduleRequest = useCreateScheduleRequest();
+  const updateSchedule = useUpdateSchedule();
+  const deleteSchedule = useDeleteSchedule();
+  const checkConflicts = useConflicts();
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>("teacher");
+  const [selectedTeacherId, setSelectedTeacherId] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [selectedSubjectId, setSelectedSubjectId] = useState("");
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
+  const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [selectedSchedule, setSelectedSchedule] = useState<ScheduleEntry | null>(null);
+  const [pendingDefaults, setPendingDefaults] = useState<Partial<ScheduleFormValues>>({});
+  const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
+  const touchStartX = useRef<number | null>(null);
+  const ownTeacherId = user?.teacher?.id;
+  const canManageAll = isAdminRole(user?.role);
+  const requiresApproval = user?.role === "Teacher";
+
+  const teachers = useMemo(() => resources.teachers.data ?? [], [resources.teachers.data]);
+  const classes = useMemo(() => resources.classes.data ?? [], [resources.classes.data]);
+  const rooms = useMemo(() => resources.rooms.data ?? [], [resources.rooms.data]);
+  const subjects = useMemo(() => resources.subjects.data ?? [], [resources.subjects.data]);
+  const timeSlots = useMemo(
+    () => (resources.timeSlots.data ?? []).filter((timeSlot) => !timeSlot.isBreak),
+    [resources.timeSlots.data],
+  );
+
+  useEffect(() => {
+    if (!selectedTeacherId && teachers.length > 0) {
+      setSelectedTeacherId(ownTeacherId ?? teachers[0]?.id ?? "");
+    }
+  }, [ownTeacherId, selectedTeacherId, teachers]);
+
+  useEffect(() => {
+    if (!selectedClassId && classes.length > 0) {
+      setSelectedClassId(classes[0]?.id ?? "");
+    }
+  }, [classes, selectedClassId]);
+
+  useEffect(() => {
+    if (!selectedRoomId && rooms.length > 0) {
+      setSelectedRoomId(rooms[0]?.id ?? "");
+    }
+  }, [rooms, selectedRoomId]);
+
+  const activeResourceSelected =
+    (viewMode === "teacher" && Boolean(selectedTeacherId)) ||
+    (viewMode === "class" && Boolean(selectedClassId)) ||
+    (viewMode === "room" && Boolean(selectedRoomId));
+
+  const scheduleFilters = useMemo<ScheduleFilters>(() => {
+    const filters: ScheduleFilters = {
+      status: "Published",
+      ...(selectedSubjectId ? { subjectId: selectedSubjectId } : {}),
+    };
+
+    if (viewMode === "teacher" && selectedTeacherId) {
+      filters.teacherId = selectedTeacherId;
+    }
+
+    if (viewMode === "class" && selectedClassId) {
+      filters.classId = selectedClassId;
+    }
+
+    if (viewMode === "room" && selectedRoomId) {
+      filters.roomId = selectedRoomId;
+    }
+
+    return filters;
+  }, [selectedClassId, selectedRoomId, selectedSubjectId, selectedTeacherId, viewMode]);
+  const schedules = useSchedules(scheduleFilters, activeResourceSelected);
+  const calendarEvents = useMemo(
+    () => (schedules.data ?? []).map((schedule) => scheduleToEvent(schedule)),
+    [schedules.data],
+  );
+  const selectedDay = weekdays[selectedDayIndex] ?? "Monday";
+  const selectedDaySchedules = useMemo(
+    () =>
+      (schedules.data ?? [])
+        .filter((schedule) => schedule.dayOfWeek === selectedDay)
+        .sort((first, second) => first.timeSlot.periodNumber - second.timeSlot.periodNumber),
+    [schedules.data, selectedDay],
+  );
+  const canCreate =
+    canManageAll || Boolean(ownTeacherId && (!selectedTeacherId || selectedTeacherId === ownTeacherId));
+
+  const createDefaults = (values: Partial<ScheduleFormValues> = {}): Partial<ScheduleFormValues> => ({
+    classId: selectedClassId || classes[0]?.id,
+    dayOfWeek: selectedDay,
+    roomId: selectedRoomId || rooms[0]?.id,
+    subjectId: selectedSubjectId || subjects[0]?.id,
+    teacherId: canManageAll ? selectedTeacherId || teachers[0]?.id : ownTeacherId,
+    timeSlotId: timeSlots[0]?.id,
+    ...values,
+  });
+
+  const openCreateDialog = (values: Partial<ScheduleFormValues> = {}) => {
+    if (!canCreate) {
+      return;
+    }
+
+    setDialogMode("create");
+    setSelectedSchedule(null);
+    setPendingDefaults(createDefaults(values));
+    setConflicts([]);
+    setIsScheduleDialogOpen(true);
+  };
+
+  const openEditDialog = (schedule: ScheduleEntry) => {
+    setDialogMode("edit");
+    setSelectedSchedule(schedule);
+    setPendingDefaults(scheduleToFormValues(schedule));
+    setConflicts([]);
+    setIsScheduleDialogOpen(true);
+  };
+
+  const handleCalendarDateClick = (dateClick: DateClickArg) => {
+    const dayOfWeek = dayFromDate(dateClick.date);
+    const timeSlot = findTimeSlotForTime(timeSlots, timeFromDate(dateClick.date));
+
+    openCreateDialog({
+      dayOfWeek,
+      timeSlotId: timeSlot?.id,
+    });
+  };
+
+  const handleCalendarEventClick = (eventClick: EventClickArg) => {
+    const schedule = (eventClick.event.extendedProps as { schedule?: ScheduleEntry }).schedule;
+
+    if (!schedule) {
+      return;
+    }
+
+    openEditDialog(schedule);
+  };
+
+  const extractConflicts = (error: unknown): ScheduleConflict[] => {
+    if (!(error instanceof ApiClientError)) {
+      return [];
+    }
+
+    const details = error.details as { conflicts?: ScheduleConflict[] } | undefined;
+
+    return details?.conflicts ?? [];
+  };
+
+  const handleSubmitSchedule = (values: ScheduleFormValues) => {
+    setConflicts([]);
+
+    if (requiresApproval) {
+      createScheduleRequest.mutate(
+        {
+          scheduleId: dialogMode === "edit" ? selectedSchedule?.id : null,
+          values,
+        },
+        {
+          onError: (error) => setConflicts(extractConflicts(error)),
+          onSuccess: () => setIsScheduleDialogOpen(false),
+        },
+      );
+      return;
+    }
+
+    if (dialogMode === "create") {
+      checkConflicts.mutate(
+        { values },
+        {
+          onSuccess: (result) => {
+            if (result.hasConflicts) {
+              setConflicts(result.conflicts);
+              return;
+            }
+
+            createSchedule.mutate(values, {
+              onError: (error) => setConflicts(extractConflicts(error)),
+              onSuccess: () => setIsScheduleDialogOpen(false),
+            });
+          },
+        },
+      );
+      return;
+    }
+
+    if (!selectedSchedule) {
+      return;
+    }
+
+    checkConflicts.mutate(
+      {
+        scheduleId: selectedSchedule.id,
+        values,
+      },
+      {
+        onSuccess: (result) => {
+          if (result.hasConflicts) {
+            setConflicts(result.conflicts);
+            return;
+          }
+
+          updateSchedule.mutate(
+            {
+              scheduleId: selectedSchedule.id,
+              values,
+            },
+            {
+              onError: (error) => setConflicts(extractConflicts(error)),
+              onSuccess: () => setIsScheduleDialogOpen(false),
+            },
+          );
+        },
+      },
+    );
+  };
+
+  const handleDeleteSchedule = () => {
+    if (!selectedSchedule) {
+      return;
+    }
+
+    deleteSchedule.mutate(selectedSchedule.id, {
+      onSuccess: () => {
+        setIsDeleteDialogOpen(false);
+        setIsScheduleDialogOpen(false);
+      },
+    });
+  };
+
+  const moveMobileDay = (direction: -1 | 1) => {
+    setSelectedDayIndex((currentIndex) => {
+      const nextIndex = currentIndex + direction;
+
+      if (nextIndex < 0) {
+        return weekdays.length - 1;
+      }
+
+      if (nextIndex >= weekdays.length) {
+        return 0;
+      }
+
+      return nextIndex;
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-normal">Schedule</h1>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+            Published timetable entries for teachers, classes, and rooms.
+          </p>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-hidden rounded-xl border border-border">
-          <div className="grid min-w-[640px] grid-cols-6 border-b border-border bg-muted text-xs font-medium text-muted-foreground">
-            <div className="p-3">Time</div>
-            {weekdays.map((day) => (
-              <div className="border-l border-border p-3" key={day}>
-                {day}
+        <Button disabled={!canCreate || resources.isLoading} onClick={() => openCreateDialog()} type="button">
+          <Plus aria-hidden="true" size={16} />
+          {requiresApproval ? "Request change" : "Create schedule"}
+        </Button>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+                <CalendarDays aria-hidden="true" size={18} />
+              </span>
+              <div>
+                <CardTitle>Timetable Editor</CardTitle>
+                <CardDescription>Weekly timetable editor</CardDescription>
               </div>
-            ))}
-          </div>
-          {periods.map((period) => (
-            <div
-              className="grid min-w-[640px] grid-cols-6 border-b border-border last:border-b-0"
-              key={period}
-            >
-              <div className="p-3 text-xs text-muted-foreground">{period}</div>
-              {weekdays.map((day) => (
-                <div
-                  className="min-h-16 border-l border-border p-3"
-                  key={`${day}-${period}`}
+            </div>
+            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+              {viewOptions.map((option) => (
+                <Button
+                  className="min-w-20"
+                  key={option.value}
+                  onClick={() => setViewMode(option.value)}
+                  size="sm"
+                  type="button"
+                  variant={viewMode === option.value ? "secondary" : "ghost"}
                 >
-                  <div className="h-full rounded-lg border border-dashed border-border" />
-                </div>
+                  {option.label}
+                </Button>
               ))}
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  </div>
-);
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Select
+              aria-label="Teacher filter"
+              disabled={!canManageAll || resources.isLoading}
+              onChange={(event) => setSelectedTeacherId(event.target.value)}
+              value={selectedTeacherId}
+            >
+              <option value="">No teacher selected</option>
+              {teachers.map((teacher) => (
+                <option key={teacher.id} value={teacher.id}>
+                  {teacher.fullName}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Class filter"
+              disabled={resources.isLoading}
+              onChange={(event) => setSelectedClassId(event.target.value)}
+              value={selectedClassId}
+            >
+              <option value="">No class selected</option>
+              {classes.map((schoolClass) => (
+                <option key={schoolClass.id} value={schoolClass.id}>
+                  {schoolClass.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Room filter"
+              disabled={resources.isLoading}
+              onChange={(event) => setSelectedRoomId(event.target.value)}
+              value={selectedRoomId}
+            >
+              <option value="">No room selected</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.roomNumber}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Subject filter"
+              disabled={resources.isLoading}
+              onChange={(event) => setSelectedSubjectId(event.target.value)}
+              value={selectedSubjectId}
+            >
+              <option value="">All subjects</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {resources.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-96 w-full" />
+            </div>
+          ) : resources.isError ? (
+            <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
+              Schedule resources could not be loaded.
+            </div>
+          ) : !activeResourceSelected ? (
+            <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
+              Select a {viewMode} to view the timetable.
+            </div>
+          ) : (
+            <>
+              <div className="hidden lg:block">
+                <div className="schedule-calendar overflow-hidden rounded-xl border border-border bg-background">
+                  <FullCalendar
+                    allDaySlot={false}
+                    dateClick={handleCalendarDateClick}
+                    dayHeaderFormat={{ weekday: "short" }}
+                    editable={false}
+                    eventClick={handleCalendarEventClick}
+                    eventContent={(eventInfo) => (
+                      <div className="min-w-0 p-1">
+                        <p className="truncate text-xs font-semibold">{eventInfo.event.title}</p>
+                        <p className="truncate text-[11px] opacity-85">
+                          {
+                            (
+                              eventInfo.event.extendedProps as {
+                                schedule?: ScheduleEntry;
+                              }
+                            ).schedule?.room.roomNumber
+                          }
+                        </p>
+                      </div>
+                    )}
+                    events={calendarEvents}
+                    firstDay={1}
+                    headerToolbar={false}
+                    height="auto"
+                    hiddenDays={[0, 6]}
+                    initialDate="2026-01-05"
+                    initialView="timeGridWeek"
+                    plugins={[timeGridPlugin, interactionPlugin]}
+                    selectable
+                    slotDuration="00:15:00"
+                    slotMaxTime="16:00:00"
+                    slotMinTime="08:00:00"
+                    weekends={false}
+                  />
+                </div>
+              </div>
+
+              <div
+                className="space-y-4 lg:hidden"
+                onTouchEnd={(event) => {
+                  if (touchStartX.current === null) {
+                    return;
+                  }
+
+                  const delta = event.changedTouches[0]?.clientX ?? touchStartX.current;
+                  const distance = delta - touchStartX.current;
+
+                  if (Math.abs(distance) > 48) {
+                    moveMobileDay(distance > 0 ? -1 : 1);
+                  }
+
+                  touchStartX.current = null;
+                }}
+                onTouchStart={(event) => {
+                  touchStartX.current = event.changedTouches[0]?.clientX ?? null;
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <Button onClick={() => moveMobileDay(-1)} size="icon" type="button" variant="secondary">
+                    <ChevronLeft aria-hidden="true" size={17} />
+                  </Button>
+                  <div className="text-center">
+                    <p className="text-sm font-semibold">{selectedDay}</p>
+                    <p className="text-xs text-muted-foreground">Weekday schedule</p>
+                  </div>
+                  <Button onClick={() => moveMobileDay(1)} size="icon" type="button" variant="secondary">
+                    <ChevronRight aria-hidden="true" size={17} />
+                  </Button>
+                </div>
+
+                {schedules.isLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-20 w-full" />
+                    <Skeleton className="h-20 w-full" />
+                  </div>
+                ) : selectedDaySchedules.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                    No schedule for {selectedDay}.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {selectedDaySchedules.map((schedule) => (
+                      <button
+                        className="w-full rounded-xl border border-border bg-background p-4 text-left transition-colors duration-200 hover:bg-muted"
+                        key={schedule.id}
+                        onClick={() => openEditDialog(schedule)}
+                        type="button"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-semibold">{schedule.subject.name}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {schedule.teacher.fullName} · {schedule.class.name}
+                            </p>
+                          </div>
+                          <span className="rounded-full border border-border bg-surface px-2 py-1 text-xs text-muted-foreground">
+                            {formatTimeSlot(schedule.timeSlot)}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <ScheduleDialog
+        canEdit={
+          dialogMode === "create"
+            ? canCreate
+            : getCanEditSchedule(selectedSchedule, user?.role, ownTeacherId)
+        }
+        canChooseTeacher={canManageAll}
+        classes={classes}
+        conflicts={conflicts}
+        defaultValues={pendingDefaults}
+        isSubmitting={
+          createSchedule.isPending ||
+          updateSchedule.isPending ||
+          createScheduleRequest.isPending ||
+          checkConflicts.isPending
+        }
+        mode={dialogMode}
+        onDelete={requiresApproval ? undefined : () => setIsDeleteDialogOpen(true)}
+        onOpenChange={setIsScheduleDialogOpen}
+        onSubmit={handleSubmitSchedule}
+        open={isScheduleDialogOpen}
+        requiresReason={requiresApproval}
+        rooms={rooms}
+        schedule={selectedSchedule}
+        submitLabel={requiresApproval ? "Submit request" : "Save schedule"}
+        subjects={subjects}
+        teachers={teachers}
+        timeSlots={timeSlots}
+      />
+
+      <DeleteScheduleDialog
+        isDeleting={deleteSchedule.isPending}
+        onConfirm={handleDeleteSchedule}
+        onOpenChange={setIsDeleteDialogOpen}
+        open={isDeleteDialogOpen}
+        schedule={selectedSchedule}
+      />
+    </div>
+  );
+};

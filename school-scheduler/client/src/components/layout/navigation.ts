@@ -4,7 +4,10 @@ import {
   CalendarDays,
   Bell,
   BookOpen,
+  ClipboardCheck,
   DoorOpen,
+  FileClock,
+  History,
   LayoutDashboard,
   Settings,
   Shield,
@@ -34,6 +37,24 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.schedule,
     icon: CalendarDays,
     label: "Schedule",
+    roles: ["Teacher", "Admin", "SuperAdmin"],
+  },
+  {
+    href: appRoutes.myRequests,
+    icon: FileClock,
+    label: "My Requests",
+    roles: ["Teacher"],
+  },
+  {
+    href: appRoutes.pendingApprovals,
+    icon: ClipboardCheck,
+    label: "Approvals",
+    roles: ["Admin", "SuperAdmin"],
+  },
+  {
+    href: appRoutes.requestHistory,
+    icon: History,
+    label: "History",
     roles: ["Teacher", "Admin", "SuperAdmin"],
   },
   {
@@ -109,10 +130,10 @@ export const getMobileNavigationForRole = (
   const navigation = getNavigationForRole(role);
   const preferredLabels =
     role === "Teacher"
-      ? ["Dashboard", "Schedule", "Notifications"]
+      ? ["Dashboard", "Schedule", "My Requests"]
       : role === "SuperAdmin"
-        ? ["Dashboard", "User Management", "Analytics"]
-        : ["Dashboard", "Teachers", "Schedule"];
+        ? ["Dashboard", "Approvals", "Analytics"]
+        : ["Dashboard", "Approvals", "Schedule"];
 
   return [
     ...preferredLabels

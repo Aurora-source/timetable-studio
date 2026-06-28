@@ -63,12 +63,82 @@ export const scheduleListQuerySchema = listQuerySchema.extend({
   teacherId: databaseIdSchema.optional(),
   classId: databaseIdSchema.optional(),
   roomId: databaseIdSchema.optional(),
+  subjectId: databaseIdSchema.optional(),
+  timeSlotId: databaseIdSchema.optional(),
   dayOfWeek: dayOfWeekSchema.optional(),
   status: scheduleStatusSchema.optional(),
 });
 
 export type ListQueryInput = z.infer<typeof listQuerySchema>;
 export type ScheduleListQueryInput = z.infer<typeof scheduleListQuerySchema>;
+
+export const notificationListQuerySchema = listQuerySchema.extend({
+  isRead: z.coerce.boolean().optional(),
+});
+
+export const auditLogListQuerySchema = listQuerySchema.extend({
+  entity: z.string().trim().min(1).optional(),
+  entityId: databaseIdSchema.optional(),
+});
+
+export const scheduleRequestListQuerySchema = listQuerySchema.extend({
+  requestStatus: scheduleRequestStatusSchema.optional(),
+  teacherId: databaseIdSchema.optional(),
+});
+
+export const scheduleRequestMutationSchema = z
+  .object({
+    scheduleId: nullableDatabaseIdSchema.optional(),
+    proposedTeacherId: databaseIdSchema.optional(),
+    proposedClassId: databaseIdSchema.optional(),
+    proposedSubjectId: databaseIdSchema.optional(),
+    proposedRoomId: databaseIdSchema.optional(),
+    proposedTimeSlotId: databaseIdSchema.optional(),
+    proposedDayOfWeek: dayOfWeekSchema.optional(),
+    proposedNotes: z.string().trim().nullable().optional(),
+    reason: nonEmptyStringSchema.max(1000),
+  })
+  .strict();
+
+export const scheduleRequestUpdateSchema = scheduleRequestMutationSchema.partial();
+
+export const scheduleRequestReviewSchema = z
+  .object({
+    comments: z.string().trim().nullable().optional(),
+    overrideConflicts: z.boolean().default(false),
+    proposedTeacherId: databaseIdSchema.optional(),
+    proposedClassId: databaseIdSchema.optional(),
+    proposedSubjectId: databaseIdSchema.optional(),
+    proposedRoomId: databaseIdSchema.optional(),
+    proposedTimeSlotId: databaseIdSchema.optional(),
+    proposedDayOfWeek: dayOfWeekSchema.optional(),
+    proposedNotes: z.string().trim().nullable().optional(),
+  })
+  .strict();
+
+export const conflictCheckSchema = z
+  .object({
+    scheduleId: nullableDatabaseIdSchema.optional(),
+    teacherId: databaseIdSchema,
+    classId: databaseIdSchema,
+    subjectId: databaseIdSchema,
+    roomId: databaseIdSchema,
+    timeSlotId: databaseIdSchema,
+    dayOfWeek: dayOfWeekSchema,
+  })
+  .strict();
+
+export type NotificationListQueryInput = z.infer<typeof notificationListQuerySchema>;
+export type AuditLogListQueryInput = z.infer<typeof auditLogListQuerySchema>;
+export type ScheduleRequestListQueryInput = z.infer<
+  typeof scheduleRequestListQuerySchema
+>;
+export type ScheduleRequestMutationInput = z.infer<
+  typeof scheduleRequestMutationSchema
+>;
+export type ScheduleRequestUpdateInput = z.infer<typeof scheduleRequestUpdateSchema>;
+export type ScheduleRequestReviewInput = z.infer<typeof scheduleRequestReviewSchema>;
+export type ConflictCheckInput = z.infer<typeof conflictCheckSchema>;
 
 export const userCreateSchema = z
   .object({
@@ -180,7 +250,7 @@ export const scheduleRequestCreateSchema = z
   })
   .strict();
 
-export const scheduleRequestUpdateSchema = scheduleRequestCreateSchema.partial();
+export const legacyScheduleRequestUpdateSchema = scheduleRequestCreateSchema.partial();
 
 export const notificationCreateSchema = z
   .object({

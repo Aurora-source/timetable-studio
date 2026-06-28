@@ -79,3 +79,76 @@
     text-wrap: balance;
   }
 }
+
+@layer components {
+  .schedule-calendar {
+    --fc-border-color: var(--border);
+    --fc-neutral-bg-color: var(--surface);
+    --fc-page-bg-color: transparent;
+    --fc-small-font-size: 0.75rem;
+    --fc-today-bg-color: color-mix(in oklab, var(--primary) 9%, transparent);
+  }
+
+  .schedule-calendar .fc {
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  .schedule-calendar .fc-theme-standard td,
+  .schedule-calendar .fc-theme-standard th,
+  .schedule-calendar .fc-scrollgrid {
+    border-color: var(--border);
+  }
+
+  .schedule-calendar .fc-col-header-cell {
+    background: var(--surface);
+    padding: 0.75rem 0;
+  }
+
+  .schedule-calendar .fc-col-header-cell-cushion,
+  .schedule-calendar .fc-timegrid-axis-cushion,
+  .schedule-calendar .fc-timegrid-slot-label-cushion {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .schedule-calendar .fc-timegrid-slot {
+    height: 2.75rem;
+  }
+
+  .schedule-calendar .fc-timegrid-slot-lane {
+    background: var(--background);
+  }
+
+  .schedule-calendar .fc-timegrid-col.fc-day-today {
+    background: color-mix(in oklab, var(--primary) 5%, transparent);
+  }
+
+  .schedule-calendar .fc-event {
+    border: 0;
+    border-radius: 0.75rem;
+    box-shadow: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .schedule-calendar .fc-timegrid-event {
+    margin: 1px 4px;
+    padding: 0;
+  }
+
+  .schedule-calendar .fc-event-main {
+    color: #ffffff;
+  }
+
+  .schedule-calendar .fc-highlight {
+    background: color-mix(in oklab, var(--primary) 14%, transparent);
+  }
+
+  .schedule-calendar .fc-timegrid-now-indicator-line,
+  .schedule-calendar .fc-timegrid-now-indicator-arrow {
+    border-color: var(--primary);
+  }
+}
