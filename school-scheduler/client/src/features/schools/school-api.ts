@@ -19,6 +19,7 @@ export const createSchoolRequest = (
       country: values.country.trim() || null,
       logo: values.logo.trim() || null,
       name: values.name,
+      requireApprovalForTeacherEdits: values.requireApprovalForTeacherEdits,
       timezone: values.timezone,
       workingDays: values.workingDays,
     }),
@@ -42,3 +43,9 @@ export const createInvitationRequest = ({
 
 export const listPlatformSchoolsRequest = (): Promise<SchoolSummary[]> =>
   apiRequest<SchoolSummary[]>("/api/schools/platform?limit=500");
+
+export const acceptInvitationRequest = (token: string): Promise<unknown> =>
+  apiRequest<unknown>("/api/schools/invitations/accept", {
+    body: JSON.stringify({ token }),
+    method: "POST",
+  });

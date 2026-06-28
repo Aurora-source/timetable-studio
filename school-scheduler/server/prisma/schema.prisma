@@ -31,15 +31,6 @@ enum InvitationStatus {
   Expired
 }
 
-/// Physical room categories used for filtering and utilization reporting.
-enum RoomType {
-  Classroom
-  ComputerLab
-  PhysicsLab
-  Library
-  SeminarHall
-}
-
 /// Stable weekday enum for indexed schedule queries and future attendance joins.
 enum DayOfWeek {
   Monday
@@ -109,6 +100,10 @@ model User {
   refreshTokens            RefreshToken[]
   auditLogs                AuditLog[]        @relation("AuditActor")
   reviewedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestReviewer")
+  personalSubjects         Subject[]         @relation("PersonalSubjectOwner")
+  personalRooms            Room[]            @relation("PersonalRoomOwner")
+  personalClasses          Class[]           @relation("PersonalClassOwner")
+  personalTimeSlots        TimeSlot[]        @relation("PersonalTimeSlotOwner")
 
   @@index([role])
   @@index([isActive])
@@ -136,6 +131,7 @@ model School {
   subjects        Subject[]
   rooms           Room[]
   classes         Class[]
+  timeSlots       TimeSlot[]
   schedules       Schedule[]
   scheduleRequests ScheduleRequest[]
   notifications   Notification[]
@@ -216,46 +212,57 @@ model Teacher {
 model Subject {
   id        String   @id @default(uuid()) @db.Uuid
   schoolId  String?  @map("school_id") @db.Uuid
+  ownerId   String?  @map("owner_id") @db.Uuid
   name      String   @db.VarChar(160)
-  shortCode String   @unique @map("short_code") @db.VarChar(32)
+  shortCode String   @map("short_code") @db.VarChar(32)
   color     String?  @db.VarChar(24)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   schedules                Schedule[]
   school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalSubjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedSubject")
 
   @@index([name])
   @@index([schoolId])
+  @@index([ownerId])
+  @@unique([schoolId, shortCode])
+  @@unique([ownerId, shortCode])
   @@map("subjects")
 }
 
-/// Physical classroom, lab, library, or hall.
+/// Physical classroom, lab, library, hall, or any school-defined space.
 model Room {
   id         String   @id @default(uuid()) @db.Uuid
   schoolId   String?  @map("school_id") @db.Uuid
-  roomNumber String   @unique @map("room_number") @db.VarChar(64)
+  ownerId    String?  @map("owner_id") @db.Uuid
+  roomNumber String   @map("room_number") @db.VarChar(64)
   building   String   @db.VarChar(120)
   capacity   Int
-  roomType   RoomType @map("room_type")
+  roomType   String   @map("room_type") @db.VarChar(80)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   schedules                Schedule[]
   school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalRoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedRoom")
 
   @@index([roomType])
   @@index([building])
   @@index([schoolId])
+  @@index([ownerId])
+  @@unique([schoolId, roomNumber])
+  @@unique([ownerId, roomNumber])
   @@map("rooms")
 }
 
-/// Student cohort such as 10-A or 12-C for an academic year.
+/// Student cohort for an academic year. Names are school-defined.
 model Class {
   id           String   @id @default(uuid()) @db.Uuid
   schoolId     String?  @map("school_id") @db.Uuid
+  ownerId      String?  @map("owner_id") @db.Uuid
   name         String   @db.VarChar(80)
   section      String   @db.VarChar(16)
   academicYear String   @map("academic_year") @db.VarChar(24)
@@ -264,27 +271,42 @@ model Class {
 
   schedules                Schedule[]
   school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalClassOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedClass")
 
-  @@unique([name, section, academicYear])
+  @@unique([schoolId, name, section, academicYear])
+  @@unique([ownerId, name, section, academicYear])
   @@index([academicYear])
   @@index([schoolId])
+  @@index([ownerId])
   @@map("classes")
 }
 
-/// Reusable period definition. Breaks are stored here so dashboards can skip them.
+/// Tenant-scoped timeline entry. Periods, breaks, lunch, assemblies, exams, and custom events are all data.
 model TimeSlot {
   id           String   @id @default(uuid()) @db.Uuid
-  periodNumber Int      @unique @map("period_number")
+  schoolId     String?  @map("school_id") @db.Uuid
+  ownerId      String?  @map("owner_id") @db.Uuid
+  label        String   @default("Period") @db.VarChar(120)
+  slotType     String   @default("Period") @map("slot_type") @db.VarChar(80)
+  sortOrder    Int      @default(0) @map("sort_order")
+  periodNumber Int      @map("period_number")
   startTime    DateTime @map("start_time") @db.Time(0)
   endTime      DateTime @map("end_time") @db.Time(0)
   isBreak      Boolean  @default(false) @map("is_break")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalTimeSlotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   schedules                Schedule[]
   proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedTimeSlot")
 
+  @@unique([schoolId, periodNumber])
+  @@unique([ownerId, periodNumber])
+  @@index([schoolId])
+  @@index([ownerId])
+  @@index([slotType])
   @@index([isBreak])
   @@map("time_slots")
 }
@@ -419,6 +441,7 @@ model SchoolSettings {
   academicYear        String      @map("academic_year") @db.VarChar(24)
   defaultPeriodLength Int         @map("default_period_length")
   timezone            String      @default("UTC") @db.VarChar(80)
+  requireApprovalForTeacherEdits Boolean @default(true) @map("require_approval_for_teacher_edits")
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 

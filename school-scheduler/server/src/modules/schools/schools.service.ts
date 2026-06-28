@@ -84,6 +84,7 @@ export const schoolsService = {
             create: {
               academicYear: input.academicYear,
               defaultPeriodLength: 45,
+              requireApprovalForTeacherEdits: input.requireApprovalForTeacherEdits,
               schoolName: input.name,
               singletonKey: `school-${slug}`,
               timezone: input.timezone,

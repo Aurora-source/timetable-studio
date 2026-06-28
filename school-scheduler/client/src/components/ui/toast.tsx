@@ -9,6 +9,7 @@ import {
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { createClientId } from "@/lib/id";
 import { cn } from "@/lib/utils";
 
 type ToastVariant = "success" | "error" | "info" | "warning";
@@ -53,7 +54,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   const showToast = useCallback(
     ({ description, title, variant = "info" }: ToastInput) => {
-      const id = crypto.randomUUID();
+      const id = createClientId();
 
       setToasts((currentToasts) => [
         ...currentToasts.slice(-3),

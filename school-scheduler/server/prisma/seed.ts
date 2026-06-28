@@ -5,7 +5,6 @@ import {
   DayOfWeek,
   NotificationType,
   PrismaClient,
-  RoomType,
   ScheduleRequestStatus,
   ScheduleStatus,
   UserRole,
@@ -195,23 +194,23 @@ const seedRooms = async (): Promise<Room[]> => {
     "Library",
   ];
   const roomTypes = [
-    RoomType.Classroom,
-    RoomType.ComputerLab,
-    RoomType.PhysicsLab,
-    RoomType.Library,
-    RoomType.SeminarHall,
+    "Classroom",
+    "Computer Lab",
+    "Physics Lab",
+    "Library",
+    "Seminar Hall",
   ] as const;
 
   return Promise.all(
     Array.from({ length: 30 }, (_value, index) => {
       const roomType = pick(roomTypes, index);
       const building = pick(buildings, index);
-      const roomPrefix = roomType === RoomType.ComputerLab ? "LAB" : "R";
+      const roomPrefix = roomType === "Computer Lab" ? "LAB" : "R";
 
       return prisma.room.create({
         data: {
           building,
-          capacity: roomType === RoomType.SeminarHall ? 90 : 32 + (index % 5) * 4,
+          capacity: roomType === "Seminar Hall" ? 90 : 32 + (index % 5) * 4,
           roomNumber: `${roomPrefix}-${String(index + 101).padStart(3, "0")}`,
           roomType,
         },
@@ -257,7 +256,10 @@ const seedTimeSlots = async (): Promise<TimeSlot[]> => {
         data: {
           endTime: time(endTime),
           isBreak,
+          label: isBreak ? "Break" : `Period ${periodNumber}`,
           periodNumber,
+          slotType: isBreak ? "Break" : "Period",
+          sortOrder: periodNumber,
           startTime: time(startTime),
         },
       }),
@@ -466,6 +468,7 @@ const main = async (): Promise<void> => {
     data: {
       academicYear,
       defaultPeriodLength: 45,
+      requireApprovalForTeacherEdits: true,
       schoolName: "Greenfield Public School",
       singletonKey: "default",
       timezone: "Asia/Kolkata",

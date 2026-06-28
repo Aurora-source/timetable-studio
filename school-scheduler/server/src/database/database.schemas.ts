@@ -14,13 +14,7 @@ export const platformUserRoleSchema = z.enum([
   "SuperAdmin",
 ]);
 export const schoolMemberRoleSchema = z.enum(["SchoolOwner", "SchoolAdmin", "Teacher"]);
-export const roomTypeSchema = z.enum([
-  "Classroom",
-  "ComputerLab",
-  "PhysicsLab",
-  "Library",
-  "SeminarHall",
-]);
+export const roomTypeSchema = z.string().trim().min(1).max(80);
 export const dayOfWeekSchema = z.enum([
   "Monday",
   "Tuesday",
@@ -95,6 +89,7 @@ export const schoolCreateSchema = z
     name: nonEmptyStringSchema.max(180),
     timezone: nonEmptyStringSchema.max(80).default("UTC"),
     workingDays: z.array(dayOfWeekSchema).min(1).max(7),
+    requireApprovalForTeacherEdits: z.boolean().default(true),
   })
   .strict();
 
@@ -165,6 +160,7 @@ export const scheduleRequestReviewSchema = z
 export const conflictCheckSchema = z
   .object({
     schoolId: nullableDatabaseIdSchema.optional(),
+    ownerId: nullableDatabaseIdSchema.optional(),
     scheduleId: nullableDatabaseIdSchema.optional(),
     teacherId: databaseIdSchema,
     classId: databaseIdSchema,
@@ -214,6 +210,9 @@ export const teacherCreateSchema = z
 
 export const teacherUpdateSchema = teacherCreateSchema.partial();
 
+export type TeacherCreateInput = z.infer<typeof teacherCreateSchema>;
+export type TeacherUpdateInput = z.infer<typeof teacherUpdateSchema>;
+
 export const subjectCreateSchema = z
   .object({
     schoolId: nullableDatabaseIdSchema.optional(),
@@ -224,6 +223,9 @@ export const subjectCreateSchema = z
   .strict();
 
 export const subjectUpdateSchema = subjectCreateSchema.partial();
+
+export type SubjectCreateInput = z.infer<typeof subjectCreateSchema>;
+export type SubjectUpdateInput = z.infer<typeof subjectUpdateSchema>;
 
 export const roomCreateSchema = z
   .object({
@@ -237,6 +239,9 @@ export const roomCreateSchema = z
 
 export const roomUpdateSchema = roomCreateSchema.partial();
 
+export type RoomCreateInput = z.infer<typeof roomCreateSchema>;
+export type RoomUpdateInput = z.infer<typeof roomUpdateSchema>;
+
 export const classCreateSchema = z
   .object({
     schoolId: nullableDatabaseIdSchema.optional(),
@@ -248,9 +253,16 @@ export const classCreateSchema = z
 
 export const classUpdateSchema = classCreateSchema.partial();
 
+export type ClassCreateInput = z.infer<typeof classCreateSchema>;
+export type ClassUpdateInput = z.infer<typeof classUpdateSchema>;
+
 const timeSlotBaseSchema = z
   .object({
-    periodNumber: z.number().int().min(1).max(24),
+    schoolId: nullableDatabaseIdSchema.optional(),
+    label: nonEmptyStringSchema.max(120).default("Period"),
+    slotType: nonEmptyStringSchema.max(80).default("Period"),
+    sortOrder: z.number().int().min(0).max(1000).default(0),
+    periodNumber: z.number().int().min(1).max(1000),
     startTime: z.coerce.date(),
     endTime: z.coerce.date(),
     isBreak: z.boolean().default(false),
@@ -266,6 +278,9 @@ export const timeSlotCreateSchema = timeSlotBaseSchema.refine(
 );
 
 export const timeSlotUpdateSchema = timeSlotBaseSchema.partial();
+
+export type TimeSlotCreateInput = z.infer<typeof timeSlotCreateSchema>;
+export type TimeSlotUpdateInput = z.infer<typeof timeSlotUpdateSchema>;
 
 export const scheduleCreateSchema = z
   .object({
@@ -341,10 +356,14 @@ export const schoolSettingsCreateSchema = z
     academicYear: nonEmptyStringSchema.max(24),
     defaultPeriodLength: z.number().int().min(1).max(240),
     timezone: nonEmptyStringSchema.max(80).default("UTC"),
+    requireApprovalForTeacherEdits: z.boolean().default(true),
   })
   .strict();
 
 export const schoolSettingsUpdateSchema = schoolSettingsCreateSchema.partial();
+
+export type SchoolSettingsCreateInput = z.infer<typeof schoolSettingsCreateSchema>;
+export type SchoolSettingsUpdateInput = z.infer<typeof schoolSettingsUpdateSchema>;
 
 export const refreshTokenCreateSchema = z
   .object({

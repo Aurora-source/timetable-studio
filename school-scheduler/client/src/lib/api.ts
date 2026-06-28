@@ -57,7 +57,9 @@ const createHeaders = (options: ApiRequestOptions): Headers => {
 
   const activeSchoolId = readActiveSchoolId();
 
-  headers.set("X-School-Id", activeSchoolId ?? "personal");
+  if (activeSchoolId) {
+    headers.set("X-School-Id", activeSchoolId);
+  }
 
   return headers;
 };

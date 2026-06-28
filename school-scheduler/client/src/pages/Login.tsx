@@ -187,6 +187,12 @@ export const LoginPage = () => {
             <p className="mt-6 text-center text-xs text-muted-foreground">
               Version {import.meta.env.VITE_APP_VERSION ?? "0.1.0"}
             </p>
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              New to School Scheduler?{" "}
+              <Link className="font-medium text-foreground" to={appRoutes.register}>
+                Create an account
+              </Link>
+            </p>
           </CardContent>
         </Card>
       </main>

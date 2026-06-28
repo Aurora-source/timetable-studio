@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 import { getPrisma } from "../../config/prisma.js";
 import type { ConflictCheckInput } from "../../database/database.schemas.js";
+import { emptyUuid } from "../../utils/school-scope.js";
 
 export type ScheduleConflictType =
   | "SchoolClosed"
@@ -58,6 +59,13 @@ export const conflictsService = {
           schoolId: input.schoolId ?? null,
           status: "Published",
           timeSlotId: input.timeSlotId,
+          ...(input.schoolId
+            ? {}
+            : {
+                teacher: {
+                  userId: input.ownerId ?? emptyUuid,
+                },
+              }),
         },
       }),
     ]);

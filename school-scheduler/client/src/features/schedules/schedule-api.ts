@@ -2,8 +2,10 @@ import { apiRequest } from "@/lib/api";
 
 import type {
   ClassOption,
+  ClassFormValues,
   AuditLogEntry,
   NotificationEntry,
+  RoomFormValues,
   RoomOption,
   ScheduleConflict,
   ScheduleEntry,
@@ -12,7 +14,9 @@ import type {
   ScheduleRequestEntry,
   ScheduleRequestFilters,
   SubjectOption,
+  SubjectFormValues,
   TeacherOption,
+  TimeSlotFormValues,
   TimeSlotOption,
 } from "./schedule-types";
 
@@ -33,15 +37,11 @@ const createQueryString = (filters: ScheduleFilters): string => {
 export const listSchedulesRequest = (filters: ScheduleFilters): Promise<ScheduleEntry[]> => {
   const queryString = createQueryString(filters);
 
-  return apiRequest<ScheduleEntry[]>(`/api/schedules?${queryString}`, {
-    auth: false,
-  });
+  return apiRequest<ScheduleEntry[]>(`/api/schedules?${queryString}`);
 };
 
 export const getScheduleRequest = (scheduleId: string): Promise<ScheduleEntry> =>
-  apiRequest<ScheduleEntry>(`/api/schedules/${scheduleId}`, {
-    auth: false,
-  });
+  apiRequest<ScheduleEntry>(`/api/schedules/${scheduleId}`);
 
 export const createScheduleRequest = (
   values: ScheduleFormValues,
@@ -77,28 +77,121 @@ export const deleteScheduleRequest = (scheduleId: string): Promise<{ success: tr
   });
 
 export const listTeachersRequest = (): Promise<TeacherOption[]> =>
-  apiRequest<TeacherOption[]>("/api/teachers?limit=500", {
-    auth: false,
-  });
+  apiRequest<TeacherOption[]>("/api/teachers?limit=500");
 
 export const listClassesRequest = (): Promise<ClassOption[]> =>
-  apiRequest<ClassOption[]>("/api/classes?limit=500", {
-    auth: false,
-  });
+  apiRequest<ClassOption[]>("/api/classes?limit=500");
 
 export const listRoomsRequest = (): Promise<RoomOption[]> =>
-  apiRequest<RoomOption[]>("/api/rooms?limit=500", {
-    auth: false,
-  });
+  apiRequest<RoomOption[]>("/api/rooms?limit=500");
 
 export const listSubjectsRequest = (): Promise<SubjectOption[]> =>
-  apiRequest<SubjectOption[]>("/api/subjects?limit=500", {
-    auth: false,
-  });
+  apiRequest<SubjectOption[]>("/api/subjects?limit=500");
 
 export const listTimeSlotsRequest = (): Promise<TimeSlotOption[]> =>
-  apiRequest<TimeSlotOption[]>("/api/timeslots?limit=100", {
-    auth: false,
+  apiRequest<TimeSlotOption[]>("/api/timeslots?limit=100");
+
+export const createSubjectRequest = (values: SubjectFormValues): Promise<SubjectOption> =>
+  apiRequest<SubjectOption>("/api/subjects", {
+    body: JSON.stringify(values),
+    method: "POST",
+  });
+
+export const updateSubjectRequest = ({
+  subjectId,
+  values,
+}: {
+  subjectId: string;
+  values: Partial<SubjectFormValues>;
+}): Promise<SubjectOption> =>
+  apiRequest<SubjectOption>(`/api/subjects/${subjectId}`, {
+    body: JSON.stringify(values),
+    method: "PUT",
+  });
+
+export const deleteSubjectRequest = (subjectId: string): Promise<{ success: true }> =>
+  apiRequest<{ success: true }>(`/api/subjects/${subjectId}`, {
+    method: "DELETE",
+  });
+
+export const createRoomRequest = (values: RoomFormValues): Promise<RoomOption> =>
+  apiRequest<RoomOption>("/api/rooms", {
+    body: JSON.stringify(values),
+    method: "POST",
+  });
+
+export const updateRoomRequest = ({
+  roomId,
+  values,
+}: {
+  roomId: string;
+  values: Partial<RoomFormValues>;
+}): Promise<RoomOption> =>
+  apiRequest<RoomOption>(`/api/rooms/${roomId}`, {
+    body: JSON.stringify(values),
+    method: "PUT",
+  });
+
+export const deleteRoomRequest = (roomId: string): Promise<{ success: true }> =>
+  apiRequest<{ success: true }>(`/api/rooms/${roomId}`, {
+    method: "DELETE",
+  });
+
+export const createClassRequest = (values: ClassFormValues): Promise<ClassOption> =>
+  apiRequest<ClassOption>("/api/classes", {
+    body: JSON.stringify(values),
+    method: "POST",
+  });
+
+export const updateClassRequest = ({
+  classId,
+  values,
+}: {
+  classId: string;
+  values: Partial<ClassFormValues>;
+}): Promise<ClassOption> =>
+  apiRequest<ClassOption>(`/api/classes/${classId}`, {
+    body: JSON.stringify(values),
+    method: "PUT",
+  });
+
+export const deleteClassRequest = (classId: string): Promise<{ success: true }> =>
+  apiRequest<{ success: true }>(`/api/classes/${classId}`, {
+    method: "DELETE",
+  });
+
+const toApiTime = (value: string): string =>
+  value.includes("T") ? value : `1970-01-01T${value}:00.000Z`;
+
+export const createTimeSlotRequest = (values: TimeSlotFormValues): Promise<TimeSlotOption> =>
+  apiRequest<TimeSlotOption>("/api/timeslots", {
+    body: JSON.stringify({
+      ...values,
+      endTime: toApiTime(values.endTime),
+      startTime: toApiTime(values.startTime),
+    }),
+    method: "POST",
+  });
+
+export const updateTimeSlotRequest = ({
+  timeSlotId,
+  values,
+}: {
+  timeSlotId: string;
+  values: Partial<TimeSlotFormValues>;
+}): Promise<TimeSlotOption> =>
+  apiRequest<TimeSlotOption>(`/api/timeslots/${timeSlotId}`, {
+    body: JSON.stringify({
+      ...values,
+      ...(values.endTime ? { endTime: toApiTime(values.endTime) } : {}),
+      ...(values.startTime ? { startTime: toApiTime(values.startTime) } : {}),
+    }),
+    method: "PUT",
+  });
+
+export const deleteTimeSlotRequest = (timeSlotId: string): Promise<{ success: true }> =>
+  apiRequest<{ success: true }>(`/api/timeslots/${timeSlotId}`, {
+    method: "DELETE",
   });
 
 const createScheduleRequestQueryString = (filters: ScheduleRequestFilters): string => {

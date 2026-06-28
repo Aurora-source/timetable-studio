@@ -8,9 +8,17 @@ import {
   approveScheduleRequestRequest,
   cancelScheduleRequestRequest,
   checkScheduleConflictsRequest,
+  createClassRequest,
+  createRoomRequest,
   createScheduleRequest,
   createScheduleChangeRequest,
+  createSubjectRequest,
+  createTimeSlotRequest,
+  deleteClassRequest,
+  deleteRoomRequest,
   deleteScheduleRequest,
+  deleteSubjectRequest,
+  deleteTimeSlotRequest,
   getScheduleRequest,
   getScheduleRequestRequest,
   listAuditLogsRequest,
@@ -24,8 +32,12 @@ import {
   listTimeSlotsRequest,
   markNotificationReadRequest,
   rejectScheduleRequestRequest,
+  updateClassRequest,
+  updateRoomRequest,
   updateScheduleRequest,
   updateScheduleChangeRequest,
+  updateSubjectRequest,
+  updateTimeSlotRequest,
 } from "./schedule-api";
 import type {
   ScheduleFilters,
@@ -45,6 +57,10 @@ const getScheduleErrorDescription = (error: unknown): string => {
   }
 
   return "The schedule could not be saved.";
+};
+
+const invalidateResources = () => {
+  queryClient.invalidateQueries({ queryKey: ["schedule-resources"] });
 };
 
 export const useSchedules = (filters: ScheduleFilters, enabled = true) =>
@@ -323,4 +339,85 @@ export const useDeleteSchedule = () => {
       });
     },
   });
+};
+
+export const useResourceMutations = () => {
+  const { showToast } = useToast();
+  const onSuccess = (title: string) => {
+    invalidateResources();
+    showToast({ title, variant: "success" });
+  };
+  const onError = (title: string, error: unknown) => {
+    showToast({
+      description:
+        error instanceof ApiClientError && error.code === "NETWORK_ERROR"
+          ? "Check your connection and try again."
+          : "Check the fields and try again.",
+      title,
+      variant: "warning",
+    });
+  };
+
+  return {
+    createClass: useMutation({
+      mutationFn: createClassRequest,
+      onError: (error) => onError("Class not created", error),
+      onSuccess: () => onSuccess("Class created"),
+    }),
+    createRoom: useMutation({
+      mutationFn: createRoomRequest,
+      onError: (error) => onError("Room not created", error),
+      onSuccess: () => onSuccess("Room created"),
+    }),
+    createSubject: useMutation({
+      mutationFn: createSubjectRequest,
+      onError: (error) => onError("Subject not created", error),
+      onSuccess: () => onSuccess("Subject created"),
+    }),
+    createTimeSlot: useMutation({
+      mutationFn: createTimeSlotRequest,
+      onError: (error) => onError("Timeline entry not created", error),
+      onSuccess: () => onSuccess("Timeline entry created"),
+    }),
+    deleteClass: useMutation({
+      mutationFn: deleteClassRequest,
+      onError: (error) => onError("Class not deleted", error),
+      onSuccess: () => onSuccess("Class deleted"),
+    }),
+    deleteRoom: useMutation({
+      mutationFn: deleteRoomRequest,
+      onError: (error) => onError("Room not deleted", error),
+      onSuccess: () => onSuccess("Room deleted"),
+    }),
+    deleteSubject: useMutation({
+      mutationFn: deleteSubjectRequest,
+      onError: (error) => onError("Subject not deleted", error),
+      onSuccess: () => onSuccess("Subject deleted"),
+    }),
+    deleteTimeSlot: useMutation({
+      mutationFn: deleteTimeSlotRequest,
+      onError: (error) => onError("Timeline entry not deleted", error),
+      onSuccess: () => onSuccess("Timeline entry deleted"),
+    }),
+    updateClass: useMutation({
+      mutationFn: updateClassRequest,
+      onError: (error) => onError("Class not updated", error),
+      onSuccess: () => onSuccess("Class updated"),
+    }),
+    updateRoom: useMutation({
+      mutationFn: updateRoomRequest,
+      onError: (error) => onError("Room not updated", error),
+      onSuccess: () => onSuccess("Room updated"),
+    }),
+    updateSubject: useMutation({
+      mutationFn: updateSubjectRequest,
+      onError: (error) => onError("Subject not updated", error),
+      onSuccess: () => onSuccess("Subject updated"),
+    }),
+    updateTimeSlot: useMutation({
+      mutationFn: updateTimeSlotRequest,
+      onError: (error) => onError("Timeline entry not updated", error),
+      onSuccess: () => onSuccess("Timeline entry updated"),
+    }),
+  };
 };

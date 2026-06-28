@@ -31,8 +31,21 @@ export type SubjectOption = {
   color: string | null;
 };
 
+export type SubjectFormValues = {
+  name: string;
+  shortCode: string;
+  color: string | null;
+};
+
 export type RoomOption = {
   id: string;
+  roomNumber: string;
+  building: string;
+  capacity: number;
+  roomType: string;
+};
+
+export type RoomFormValues = {
   roomNumber: string;
   building: string;
   capacity: number;
@@ -46,9 +59,28 @@ export type ClassOption = {
   academicYear: string;
 };
 
+export type ClassFormValues = {
+  name: string;
+  section: string;
+  academicYear: string;
+};
+
 export type TimeSlotOption = {
   id: string;
   periodNumber: number;
+  label: string;
+  slotType: string;
+  sortOrder: number;
+  startTime: string;
+  endTime: string;
+  isBreak: boolean;
+};
+
+export type TimeSlotFormValues = {
+  periodNumber: number;
+  label: string;
+  slotType: string;
+  sortOrder: number;
   startTime: string;
   endTime: string;
   isBreak: boolean;

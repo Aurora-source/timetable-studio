@@ -128,6 +128,7 @@ describe("authService", () => {
     mockedVerifyGoogleIdToken.mockResolvedValue({
       email: "google.teacher@school.test",
       googleId: "google-user-123",
+      name: "Google Teacher",
     });
 
     const session = await authService.loginWithGoogle({ idToken: "google-id-token" });
@@ -148,6 +149,7 @@ describe("authService", () => {
     mockedVerifyGoogleIdToken.mockResolvedValue({
       email: "unknown@school.test",
       googleId: "unknown-google-user",
+      name: "Unknown Teacher",
     });
 
     await expect(

@@ -11,7 +11,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useSchool } from "@/features/schools/school-context";
 import {
   accentColors,
   defaultUserSettings,
@@ -33,7 +35,9 @@ const reminderLabels: Array<{ key: ReminderPreferenceKey; label: string }> = [
 
 export const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
+  const { acceptInvitation, activeSchoolId, schoolSettings, updateSchoolSettings } = useSchool();
   const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
+  const [invitationToken, setInvitationToken] = useState("");
 
   useEffect(() => {
     saveUserSettings(settings);
@@ -108,6 +112,71 @@ export const SettingsPage = () => {
               ))}
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {activeSchoolId ? (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+                <SlidersHorizontal aria-hidden="true" size={18} />
+              </span>
+              <div>
+                <CardTitle>School workflow</CardTitle>
+                <CardDescription>Control how teachers edit school-managed timetables.</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <label className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-sm">
+              <Checkbox
+                checked={
+                  (schoolSettings.data as { requireApprovalForTeacherEdits?: boolean } | undefined)
+                    ?.requireApprovalForTeacherEdits ?? true
+                }
+                disabled={schoolSettings.isLoading || updateSchoolSettings.isPending}
+                onChange={(event) =>
+                  updateSchoolSettings.mutate({
+                    requireApprovalForTeacherEdits: event.target.checked,
+                  })
+                }
+              />
+              <span>
+                <span className="block font-medium">Require approval for teacher edits</span>
+                <span className="mt-1 block text-muted-foreground">
+                  When disabled, teachers can publish their own school timetable changes directly.
+                </span>
+              </span>
+            </label>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Join a school</CardTitle>
+          <CardDescription>Use an invitation token from a school owner or admin.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="flex flex-col gap-3 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              acceptInvitation.mutate(invitationToken, {
+                onSuccess: () => setInvitationToken(""),
+              });
+            }}
+          >
+            <Input
+              onChange={(event) => setInvitationToken(event.target.value)}
+              placeholder="Invitation token"
+              value={invitationToken}
+            />
+            <Button disabled={!invitationToken || acceptInvitation.isPending} type="submit">
+              Join
+            </Button>
+          </form>
         </CardContent>
       </Card>
 

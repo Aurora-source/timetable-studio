@@ -50,7 +50,7 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.myRequests,
     icon: FileClock,
     label: "My Requests",
-    roles: ["PersonalTeacher", "Teacher"],
+    roles: ["Teacher"],
   },
   {
     href: appRoutes.pendingApprovals,
@@ -62,7 +62,7 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.requestHistory,
     icon: History,
     label: "History",
-    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+    roles: ["Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.notifications,
@@ -80,19 +80,19 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.classes,
     icon: BookOpen,
     label: "Classes",
-    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.rooms,
     icon: DoorOpen,
     label: "Rooms",
-    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.subjects,
     icon: BookOpen,
     label: "Subjects",
-    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
     href: appRoutes.analytics,
@@ -128,7 +128,7 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.settings,
     icon: Settings,
     label: "Settings",
-    roles: ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+    roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
 ];
 
@@ -142,8 +142,10 @@ export const getMobileNavigationForRole = (
 ): NavigationItem[] => {
   const navigation = getNavigationForRole(role);
   const preferredLabels =
-    role === "Teacher" || role === "PersonalTeacher"
+    role === "Teacher"
       ? ["Dashboard", "Schedule", "My Requests"]
+      : role === "PersonalTeacher"
+        ? ["Dashboard", "Schedule", "Settings"]
       : role === "SuperAdmin" || role === "PlatformAdmin"
         ? ["Dashboard", "Approvals", "Analytics"]
         : ["Dashboard", "Approvals", "Schedule"];

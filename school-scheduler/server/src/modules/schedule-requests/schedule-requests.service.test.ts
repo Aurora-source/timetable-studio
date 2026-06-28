@@ -154,7 +154,7 @@ describe("scheduleRequestsService", () => {
           overrideConflicts: false,
         },
         requestId: "11111111-1111-4111-8111-111111111111",
-        scope: { schoolId: null },
+        scope: { ownerId: "88888888-8888-4888-8888-888888888888", schoolId: null },
       });
 
     expect(prisma.schedule.update).toHaveBeenCalledWith(
@@ -199,7 +199,7 @@ describe("scheduleRequestsService", () => {
           overrideConflicts: false,
         },
         requestId: "11111111-1111-4111-8111-111111111111",
-        scope: { schoolId: null },
+        scope: { ownerId: "88888888-8888-4888-8888-888888888888", schoolId: null },
       }),
     ).rejects.toMatchObject({
       code: "SCHEDULE_REQUEST_FORBIDDEN",

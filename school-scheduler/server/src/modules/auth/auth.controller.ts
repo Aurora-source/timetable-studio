@@ -4,6 +4,7 @@ import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
 import {
   emailPasswordLoginSchema,
+  emailPasswordRegisterSchema,
   googleLoginSchema,
   refreshTokenSchema,
 } from "./auth.schemas.js";
@@ -15,6 +16,24 @@ export const loginWithEmailController: RequestHandler = asyncHandler(
     const result = await authService.loginWithEmail(input);
 
     sendData(response, request, result);
+  },
+);
+
+export const registerWithEmailController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const input = emailPasswordRegisterSchema.parse(request.body);
+    const result = await authService.registerWithEmail(input);
+
+    sendData(response, request, result, 201);
+  },
+);
+
+export const registerWithGoogleController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const input = googleLoginSchema.parse(request.body);
+    const result = await authService.registerWithGoogle(input);
+
+    sendData(response, request, result, 201);
   },
 );
 

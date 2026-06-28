@@ -34,6 +34,9 @@ const MyRequestsPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import("@/pages/NotFound").then((module) => ({ default: module.NotFoundPage })),
 );
+const OnboardingPage = lazy(() =>
+  import("@/pages/Onboarding").then((module) => ({ default: module.OnboardingPage })),
+);
 const NotificationsPage = lazy(() =>
   import("@/pages/Notifications").then((module) => ({ default: module.NotificationsPage })),
 );
@@ -53,6 +56,9 @@ const RequestDetailsPage = lazy(() =>
 );
 const RequestHistoryPage = lazy(() =>
   import("@/pages/RequestHistory").then((module) => ({ default: module.RequestHistoryPage })),
+);
+const RegisterPage = lazy(() =>
+  import("@/pages/Register").then((module) => ({ default: module.RegisterPage })),
 );
 const RoomsPage = lazy(() =>
   import("@/pages/Rooms").then((module) => ({ default: module.RoomsPage })),
@@ -100,6 +106,10 @@ export const router = createBrowserRouter([
     element: withSuspense(<LoginPage />),
   },
   {
+    path: appRoutes.register,
+    element: withSuspense(<RegisterPage />),
+  },
+  {
     path: appRoutes.unauthorized,
     element: withSuspense(<UnauthorizedPage />),
   },
@@ -127,6 +137,10 @@ export const router = createBrowserRouter([
         element: <DashboardPage />,
       },
       {
+        path: childPath(appRoutes.onboarding),
+        element: <OnboardingPage />,
+      },
+      {
         path: childPath(appRoutes.schedule),
         element: <SchedulePage />,
       },
@@ -141,7 +155,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.myRequests),
         element: (
-          <RoleGuard allowedRoles={["PersonalTeacher", "Teacher"]}>
+          <RoleGuard allowedRoles={["Teacher"]}>
             <MyRequestsPage />
           </RoleGuard>
         ),
@@ -152,7 +166,11 @@ export const router = createBrowserRouter([
       },
       {
         path: childPath(appRoutes.requestHistory),
-        element: <RequestHistoryPage />,
+        element: (
+          <RoleGuard allowedRoles={["Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
+            <RequestHistoryPage />
+          </RoleGuard>
+        ),
       },
       {
         path: childPath(appRoutes.pendingApprovals),
@@ -173,7 +191,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.classes),
         element: (
-          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <ClassesPage />
           </RoleGuard>
         ),
@@ -181,7 +199,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.rooms),
         element: (
-          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <RoomsPage />
           </RoleGuard>
         ),
@@ -189,7 +207,7 @@ export const router = createBrowserRouter([
       {
         path: childPath(appRoutes.subjects),
         element: (
-          <RoleGuard allowedRoles={["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
+          <RoleGuard allowedRoles={["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <SubjectsPage />
           </RoleGuard>
         ),

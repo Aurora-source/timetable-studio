@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Activity, ClipboardCheck, TriangleAlert, Wand2 } from "lucide-react";
+import { Activity, ClipboardCheck, Settings, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -34,9 +34,11 @@ export const AdminPage = () => {
             Review schedule requests, monitor conflicts, and track recent activity.
           </p>
         </div>
-        <Button disabled type="button">
-          <Wand2 aria-hidden="true" size={16} />
-          Generate timetable
+        <Button asChild type="button">
+          <Link to="/settings">
+            <Settings aria-hidden="true" size={16} />
+            School settings
+          </Link>
         </Button>
       </section>
 

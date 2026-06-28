@@ -45,6 +45,8 @@ export type ApiResponse<TData> = ApiSuccess<TData> | ApiFailure;
 export const appRoutes = {
   landing: "/",
   login: "/login",
+  register: "/register",
+  onboarding: "/onboarding",
   unauthorized: "/unauthorized",
   forbidden: "/forbidden",
   sessionExpired: "/session-expired",

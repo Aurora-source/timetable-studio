@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   Card,
   CardContent,
@@ -16,9 +17,12 @@ import { formatTimeSlot, weekdays } from "@/features/schedules/schedule-utils";
 import {
   requestBrowserNotificationPermission,
   scheduleClassReminders,
+  supportsBrowserNotifications,
 } from "@/features/notifications/browser-reminders";
+import { loadUserSettings, saveUserSettings } from "@/features/settings/user-settings";
 
 export const DashboardPage = () => {
+  const { showToast } = useToast();
   const schedules = useSchedules({ status: "Published" });
   const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
   const tomorrow =
@@ -76,11 +80,43 @@ export const DashboardPage = () => {
         </Button>
         <Button
           onClick={async () => {
+            if (!supportsBrowserNotifications()) {
+              showToast({
+                description: "This browser does not support local timetable reminders.",
+                title: "Notifications unavailable",
+                variant: "warning",
+              });
+              return;
+            }
+
             const permission = await requestBrowserNotificationPermission();
 
             if (permission === "granted") {
+              const settings = loadUserSettings();
+              saveUserSettings({
+                ...settings,
+                notificationPreferences: {
+                  ...settings.notificationPreferences,
+                  classStart: true,
+                  fifteenMinutes: true,
+                  fiveMinutes: true,
+                  morningSummary: true,
+                },
+              });
               scheduleClassReminders(schedules.data ?? []);
+              showToast({
+                description: "Class reminders are enabled while this app is open.",
+                title: "Notifications enabled",
+                variant: "success",
+              });
+              return;
             }
+
+            showToast({
+              description: "Allow notifications in your browser to receive class reminders.",
+              title: "Notifications not enabled",
+              variant: "warning",
+            });
           }}
           type="button"
           variant="secondary"

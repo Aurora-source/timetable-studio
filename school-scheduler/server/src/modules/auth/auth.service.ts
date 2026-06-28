@@ -2,14 +2,16 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "../../config/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
+import { createId } from "../../utils/id.js";
 import type {
   EmailPasswordLoginInput,
+  EmailPasswordRegisterInput,
   GoogleLoginInput,
   RefreshTokenInput,
 } from "./auth.schemas.js";
 import type { AuthenticatedUser, AuthSession } from "./auth.types.js";
 import { verifyGoogleIdToken } from "./google-oauth.service.js";
-import { verifyPassword } from "./password.service.js";
+import { hashPassword, verifyPassword } from "./password.service.js";
 import {
   createAccessToken,
   createRefreshToken,
@@ -59,6 +61,22 @@ type RefreshTokenCreateDelegate = Pick<PrismaClient["refreshToken"], "create">;
 const authenticationFailed = (): ApiError =>
   new ApiError(401, "AUTH_INVALID_CREDENTIALS", "Invalid email or password.");
 
+const accountAlreadyExists = (): ApiError =>
+  new ApiError(409, "AUTH_ACCOUNT_EXISTS", "An account already exists for this email.");
+
+const createEmployeeCode = (): string => `PERSONAL-${createId().slice(0, 8).toUpperCase()}`;
+
+const fallbackNameFromEmail = (email: string): string => {
+  const [localPart = "Teacher"] = email.split("@");
+
+  return localPart
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(" ")
+    .trim() || "Teacher";
+};
+
 const sanitizeUser = (user: PublicUserRecord): AuthenticatedUser => ({
   email: user.email,
   id: user.id,
@@ -103,6 +121,83 @@ const createSession = async (
 };
 
 export const authService = {
+  registerWithEmail: async (input: EmailPasswordRegisterInput): Promise<AuthSession> => {
+    const prisma = await getPrisma();
+    const existingUser = await prisma.user.findUnique({
+      select: {
+        id: true,
+      },
+      where: {
+        email: input.email,
+      },
+    });
+
+    if (existingUser) {
+      throw accountAlreadyExists();
+    }
+
+    const passwordHash = await hashPassword(input.password);
+
+    return prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.create({
+        data: {
+          email: input.email,
+          passwordHash,
+          role: "PersonalTeacher",
+          teacher: {
+            create: {
+              color: "#2563EB",
+              department: "Personal",
+              employeeCode: createEmployeeCode(),
+              fullName: input.fullName,
+            },
+          },
+        },
+        select: userAuthSelect,
+      });
+
+      return createSession(transaction.refreshToken, user);
+    });
+  },
+
+  registerWithGoogle: async (input: GoogleLoginInput): Promise<AuthSession> => {
+    const prisma = await getPrisma();
+    const googleIdentity = await verifyGoogleIdToken(input.idToken);
+    const existingUser = await prisma.user.findFirst({
+      select: {
+        id: true,
+      },
+      where: {
+        OR: [{ email: googleIdentity.email }, { googleId: googleIdentity.googleId }],
+      },
+    });
+
+    if (existingUser) {
+      throw accountAlreadyExists();
+    }
+
+    return prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.create({
+        data: {
+          email: googleIdentity.email,
+          googleId: googleIdentity.googleId,
+          role: "PersonalTeacher",
+          teacher: {
+            create: {
+              color: "#2563EB",
+              department: "Personal",
+              employeeCode: createEmployeeCode(),
+              fullName: googleIdentity.name ?? fallbackNameFromEmail(googleIdentity.email),
+            },
+          },
+        },
+        select: userAuthSelect,
+      });
+
+      return createSession(transaction.refreshToken, user);
+    });
+  },
+
   loginWithEmail: async (input: EmailPasswordLoginInput): Promise<AuthSession> => {
     const prisma = await getPrisma();
     const user = await prisma.user.findUnique({

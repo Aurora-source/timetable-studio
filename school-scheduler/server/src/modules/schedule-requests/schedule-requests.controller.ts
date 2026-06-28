@@ -141,9 +141,11 @@ export const rejectScheduleRequestController: RequestHandler = asyncHandler(
 export const checkScheduleConflictsController: RequestHandler = asyncHandler(
   async (request, response) => {
     const input = conflictCheckSchema.parse(request.body);
+    const scope = getSchoolScopeFromRequest(request);
     const conflicts = await conflictsService.checkScheduleConflicts({
       ...input,
-      schoolId: getSchoolScopeFromRequest(request).schoolId,
+      ownerId: scope.ownerId,
+      schoolId: scope.schoolId,
     });
 
     sendData(response, request, {

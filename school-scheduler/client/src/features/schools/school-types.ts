@@ -22,6 +22,7 @@ export type SchoolFormValues = {
   country: string;
   logo: string;
   name: string;
+  requireApprovalForTeacherEdits: boolean;
   timezone: string;
   workingDays: string[];
 };

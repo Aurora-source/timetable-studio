@@ -8,7 +8,7 @@ import type {
   TimeSlot,
   User,
 } from "@prisma/client";
-import { DayOfWeek, RoomType, ScheduleStatus, UserRole } from "@prisma/client";
+import { DayOfWeek, ScheduleStatus, UserRole } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
@@ -23,7 +23,7 @@ vi.mock("../../config/prisma.js", () => ({
 }));
 
 const mockedGetPrisma = vi.mocked(getPrisma);
-const personalScope = { schoolId: null };
+const personalScope = { ownerId: "11111111-1111-4111-8111-111111111111", schoolId: null };
 
 type ScheduleActor = {
   email: string;
@@ -58,8 +58,12 @@ type ScheduleWhereInput = {
   classId?: string;
   dayOfWeek?: DayOfWeek;
   roomId?: string;
+  schoolId?: string | null;
   status?: ScheduleStatus;
   subjectId?: string;
+  teacher?: {
+    userId?: string;
+  };
   teacherId?: string;
   timeSlotId?: string;
 };
@@ -133,6 +137,7 @@ const makeSubject = (overrides: Partial<Subject> = {}): Subject => ({
   createdAt: now(),
   id: overrides.id ?? createId(),
   name: overrides.name ?? "Mathematics",
+  ownerId: overrides.ownerId ?? null,
   schoolId: overrides.schoolId ?? null,
   shortCode: overrides.shortCode ?? "MATH",
   updatedAt: now(),
@@ -143,8 +148,9 @@ const makeRoom = (overrides: Partial<Room> = {}): Room => ({
   capacity: overrides.capacity ?? 40,
   createdAt: now(),
   id: overrides.id ?? createId(),
+  ownerId: overrides.ownerId ?? null,
   roomNumber: overrides.roomNumber ?? "101",
-  roomType: overrides.roomType ?? RoomType.Classroom,
+  roomType: overrides.roomType ?? "Classroom",
   schoolId: overrides.schoolId ?? null,
   updatedAt: now(),
 });
@@ -154,6 +160,7 @@ const makeClass = (overrides: Partial<SchoolClass> = {}): SchoolClass => ({
   createdAt: now(),
   id: overrides.id ?? createId(),
   name: overrides.name ?? "10-A",
+  ownerId: overrides.ownerId ?? null,
   schoolId: overrides.schoolId ?? null,
   section: overrides.section ?? "A",
   updatedAt: now(),
@@ -164,7 +171,12 @@ const makeTimeSlot = (overrides: Partial<TimeSlot> = {}): TimeSlot => ({
   endTime: overrides.endTime ?? new Date("1970-01-01T09:15:00.000Z"),
   id: overrides.id ?? createId(),
   isBreak: overrides.isBreak ?? false,
+  label: overrides.label ?? "Period 1",
+  ownerId: overrides.ownerId ?? null,
   periodNumber: overrides.periodNumber ?? 1,
+  schoolId: overrides.schoolId ?? null,
+  slotType: overrides.slotType ?? "Period",
+  sortOrder: overrides.sortOrder ?? 1,
   startTime: overrides.startTime ?? new Date("1970-01-01T08:30:00.000Z"),
   updatedAt: now(),
 });
@@ -174,6 +186,7 @@ const makeSchoolSettings = (overrides: Partial<SchoolSettings> = {}): SchoolSett
   createdAt: now(),
   defaultPeriodLength: overrides.defaultPeriodLength ?? 45,
   id: overrides.id ?? createId(),
+  requireApprovalForTeacherEdits: overrides.requireApprovalForTeacherEdits ?? true,
   schoolId: overrides.schoolId ?? null,
   schoolName: overrides.schoolName ?? "Demo School",
   singletonKey: overrides.singletonKey ?? "default",
@@ -260,6 +273,22 @@ const applyScheduleMutation = (
   updatedAt: now(),
 });
 
+const matchesScheduleWhere = (
+  schedule: ScheduleWithRelations,
+  where: ScheduleWhereInput,
+): boolean =>
+  Object.entries(where).every(([key, value]) => {
+    if (value === undefined) {
+      return true;
+    }
+
+    if (key === "teacher") {
+      return schedule.teacher.userId === where.teacher?.userId;
+    }
+
+    return schedule[key as keyof ScheduleWhereInput] === value;
+  });
+
 const createScheduleTestPrisma = (database: ScheduleTestDatabase): TestPrismaClient => ({
   schoolSettings: {
     findFirst: async () => database.schoolSettings,
@@ -289,13 +318,7 @@ const createScheduleTestPrisma = (database: ScheduleTestDatabase): TestPrismaCli
     },
     findMany: async ({ skip = 0, take = 100, where = {} }) =>
       database.schedules
-        .filter((schedule) =>
-          Object.entries(where).every(([key, value]) =>
-            value === undefined
-              ? true
-              : schedule[key as keyof ScheduleWhereInput] === value,
-          ),
-        )
+        .filter((schedule) => matchesScheduleWhere(schedule, where))
         .slice(skip, skip + take),
     findUnique: async ({ where }) =>
       database.schedules.find((schedule) => schedule.id === where.id) ?? null,
@@ -336,6 +359,7 @@ const createScheduleTestPrisma = (database: ScheduleTestDatabase): TestPrismaCli
 const setupScheduleTest = () => {
   const teacherUser = makeUser({
     email: "teacher@school.test",
+    id: personalScope.ownerId ?? undefined,
     role: UserRole.Teacher,
   });
   const otherTeacherUser = makeUser({
@@ -356,6 +380,10 @@ const setupScheduleTest = () => {
   const room = makeRoom();
   const schoolClass = makeClass();
   const timeSlot = makeTimeSlot();
+  subject.ownerId = teacherUser.id;
+  room.ownerId = teacherUser.id;
+  schoolClass.ownerId = teacherUser.id;
+  timeSlot.ownerId = teacherUser.id;
   const database: ScheduleTestDatabase = {
     classes: [schoolClass],
     rooms: [room],

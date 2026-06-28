@@ -29,6 +29,7 @@ import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
 import type { AuthRole } from "@/features/auth/auth-types";
 import { isAdminRole } from "@/features/auth/permissions";
+import { useSchool } from "@/features/schools/school-context";
 import { DeleteScheduleDialog } from "@/features/schedules/DeleteScheduleDialog";
 import { ScheduleDialog } from "@/features/schedules/ScheduleDialog";
 import {
@@ -89,6 +90,7 @@ const getCanEditSchedule = (
 
 export const SchedulePage = () => {
   const { user } = useAuth();
+  const { activeSchoolId, schoolSettings } = useSchool();
   const { showToast } = useToast();
   const resources = useScheduleResources();
   const createSchedule = useCreateSchedule();
@@ -112,7 +114,10 @@ export const SchedulePage = () => {
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const ownTeacherId = user?.teacher?.id;
   const canManageAll = isAdminRole(user?.role);
-  const requiresApproval = user?.role === "Teacher";
+  const requiresApproval =
+    Boolean(activeSchoolId) &&
+    user?.role === "Teacher" &&
+    ((schoolSettings.data?.requireApprovalForTeacherEdits ?? true) === true);
 
   const teachers = useMemo(() => resources.teachers.data ?? [], [resources.teachers.data]);
   const classes = useMemo(() => resources.classes.data ?? [], [resources.classes.data]);
@@ -486,7 +491,7 @@ export const SchedulePage = () => {
         </div>
         <Button disabled={!canCreate || resources.isLoading} onClick={() => openCreateDialog()} type="button">
           <Plus aria-hidden="true" size={16} />
-          {requiresApproval ? "Request change" : "Create schedule"}
+          {requiresApproval ? "Request change" : "Save"}
         </Button>
       </section>
 

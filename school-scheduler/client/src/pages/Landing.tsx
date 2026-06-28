@@ -73,9 +73,12 @@ export const LandingPage = () => (
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild>
-              <Link to={appRoutes.login}>Start Free</Link>
+              <Link to={appRoutes.register}>Use Personal Timetable</Link>
             </Button>
             <Button asChild variant="secondary">
+              <Link to={appRoutes.register}>Create a School</Link>
+            </Button>
+            <Button asChild variant="ghost">
               <Link to={appRoutes.login}>Sign In</Link>
             </Button>
           </div>
@@ -87,7 +90,7 @@ export const LandingPage = () => (
             <CardDescription>Personal timetable preview</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {["Mathematics · 08:30", "Physics Lab · 10:15", "Free period · 12:00", "History · 13:30"].map((item) => (
+            {["Class · 08:30", "Lab session · 10:15", "Free period · 12:00", "Custom event · 13:30"].map((item) => (
               <div className="rounded-xl border border-border bg-background p-4" key={item}>
                 <p className="text-sm font-medium">{item}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Reminder ready</p>

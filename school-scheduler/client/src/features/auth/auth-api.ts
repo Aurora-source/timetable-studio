@@ -5,6 +5,7 @@ import type {
   AuthUser,
   GoogleLoginCredentials,
   LoginCredentials,
+  RegisterCredentials,
 } from "./auth-types";
 
 export const loginRequest = ({
@@ -22,6 +23,28 @@ export const googleLoginRequest = ({
   idToken,
 }: GoogleLoginCredentials): Promise<AuthSessionResponse> =>
   apiRequest<AuthSessionResponse>("/api/auth/google", {
+    auth: false,
+    body: JSON.stringify({ idToken }),
+    method: "POST",
+    skipUnauthorizedHandler: true,
+  });
+
+export const registerRequest = ({
+  email,
+  fullName,
+  password,
+}: RegisterCredentials): Promise<AuthSessionResponse> =>
+  apiRequest<AuthSessionResponse>("/api/auth/register", {
+    auth: false,
+    body: JSON.stringify({ email, fullName, password }),
+    method: "POST",
+    skipUnauthorizedHandler: true,
+  });
+
+export const googleRegisterRequest = ({
+  idToken,
+}: GoogleLoginCredentials): Promise<AuthSessionResponse> =>
+  apiRequest<AuthSessionResponse>("/api/auth/register/google", {
     auth: false,
     body: JSON.stringify({ idToken }),
     method: "POST",

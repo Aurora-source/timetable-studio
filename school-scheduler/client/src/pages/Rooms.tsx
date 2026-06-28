@@ -9,11 +9,23 @@ import {
 } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useMemo, useState } from "react";
-import { useScheduleResources, useSchedules } from "@/features/schedules/schedule-hooks";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  useResourceMutations,
+  useScheduleResources,
+  useSchedules,
+} from "@/features/schedules/schedule-hooks";
+import { downloadTextFile } from "@/features/schedules/schedule-import-export";
 
 export const RoomsPage = () => {
   const [roomType, setRoomType] = useState("");
+  const [roomNumber, setRoomNumber] = useState("");
+  const [building, setBuilding] = useState("");
+  const [capacity, setCapacity] = useState("40");
+  const [newRoomType, setNewRoomType] = useState("");
   const resources = useScheduleResources();
+  const mutations = useResourceMutations();
   const schedules = useSchedules({ status: "Published" });
   const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
   const rooms = useMemo(
@@ -24,6 +36,7 @@ export const RoomsPage = () => {
     [resources.rooms.data, roomType],
   );
   const todaySchedules = schedules.data?.filter((schedule) => schedule.dayOfWeek === today) ?? [];
+  const roomTypes = [...new Set((resources.rooms.data ?? []).map((room) => room.roomType))].sort();
 
   return (
     <div className="space-y-6">
@@ -41,13 +54,59 @@ export const RoomsPage = () => {
           value={roomType}
         >
           <option value="">All room types</option>
-          <option value="Classroom">Classroom</option>
-          <option value="ComputerLab">Computer Lab</option>
-          <option value="PhysicsLab">Physics Lab</option>
-          <option value="Library">Library</option>
-          <option value="SeminarHall">Seminar Hall</option>
+          {roomTypes.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
         </Select>
       </section>
+
+      <form
+        className="grid gap-3 rounded-xl border border-border bg-surface p-4 md:grid-cols-[1fr_1fr_120px_1fr_auto]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          mutations.createRoom.mutate(
+            {
+              building,
+              capacity: Number(capacity),
+              roomNumber,
+              roomType: newRoomType,
+            },
+            {
+              onSuccess: () => {
+                setBuilding("");
+                setCapacity("40");
+                setNewRoomType("");
+                setRoomNumber("");
+              },
+            },
+          );
+        }}
+      >
+        <Input onChange={(event) => setRoomNumber(event.target.value)} placeholder="Room name" value={roomNumber} />
+        <Input onChange={(event) => setBuilding(event.target.value)} placeholder="Building" value={building} />
+        <Input onChange={(event) => setCapacity(event.target.value)} min={1} type="number" value={capacity} />
+        <Input onChange={(event) => setNewRoomType(event.target.value)} placeholder="Room type" value={newRoomType} />
+        <Button disabled={!roomNumber || !building || !newRoomType || mutations.createRoom.isPending} type="submit">
+          Add
+        </Button>
+      </form>
+      <div className="flex justify-end">
+        <Button
+          onClick={() =>
+            downloadTextFile({
+              content: ["Room,Building,Capacity,Type", ...(resources.rooms.data ?? []).map((room) => `${room.roomNumber},${room.building},${room.capacity},${room.roomType}`)].join("\n"),
+              fileName: "rooms.csv",
+              mimeType: "text/csv;charset=utf-8",
+            })
+          }
+          type="button"
+          variant="secondary"
+        >
+          Export CSV
+        </Button>
+      </div>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {rooms.map((room) => {
@@ -74,6 +133,15 @@ export const RoomsPage = () => {
                     {current ? `${current.subject.name} · ${current.class.name}` : "No class scheduled today"}
                   </p>
                 </div>
+                <Button
+                  className="mt-3"
+                  onClick={() => mutations.deleteRoom.mutate(room.id)}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Delete room
+                </Button>
               </CardContent>
             </Card>
           );

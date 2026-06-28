@@ -20,6 +20,7 @@ const schoolFormSchema = z.object({
   country: z.string().default(""),
   logo: z.string().default(""),
   name: z.string().min(1),
+  requireApprovalForTeacherEdits: z.boolean(),
   timezone: z.string().min(1),
   workingDays: z.array(z.string()).min(1),
 });
@@ -34,6 +35,7 @@ export const CreateSchoolPage = () => {
       country: "",
       logo: "",
       name: "",
+      requireApprovalForTeacherEdits: true,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       workingDays: weekdays,
     },
@@ -89,6 +91,15 @@ export const CreateSchoolPage = () => {
                 ))}
               </div>
             </div>
+            <label className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-sm">
+              <Checkbox {...form.register("requireApprovalForTeacherEdits")} />
+              <span>
+                <span className="block font-medium">Require approval for teacher edits</span>
+                <span className="mt-1 block text-muted-foreground">
+                  Turn this off if teachers should publish timetable changes directly.
+                </span>
+              </span>
+            </label>
             <Button disabled={createSchool.isPending} type="submit">
               {createSchool.isPending ? "Creating" : "Create school"}
             </Button>

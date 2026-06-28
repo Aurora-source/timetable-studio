@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import {
   Card,
@@ -10,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 export type ResourcePageItem = {
+  action?: ReactNode;
   description: string;
   id: string;
   meta?: string;
@@ -71,7 +73,10 @@ export const ResourcePage = ({
               className="rounded-xl border border-border bg-background p-4"
               key={item.id}
             >
-              <p className="text-sm font-medium">{item.title}</p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium">{item.title}</p>
+                {item.action}
+              </div>
               <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
               {item.meta ? (
                 <p className="mt-3 text-xs font-medium text-muted-foreground">{item.meta}</p>

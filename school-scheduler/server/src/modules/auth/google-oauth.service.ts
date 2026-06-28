@@ -6,6 +6,7 @@ import { ApiError } from "../../utils/api-error.js";
 export type GoogleIdentity = {
   email: string;
   googleId: string;
+  name: string | null;
 };
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
@@ -33,6 +34,7 @@ export const verifyGoogleIdToken = async (idToken: string): Promise<GoogleIdenti
     return {
       email: payload.email.toLowerCase(),
       googleId: payload.sub,
+      name: payload.name ?? null,
     };
   } catch (error) {
     if (error instanceof ApiError) {

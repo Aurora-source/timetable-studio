@@ -43,6 +43,13 @@ export type LoginCredentials = {
   rememberMe: boolean;
 };
 
+export type RegisterCredentials = {
+  email: string;
+  fullName: string;
+  password: string;
+  rememberMe: boolean;
+};
+
 export type GoogleLoginCredentials = {
   idToken: string;
   rememberMe: boolean;

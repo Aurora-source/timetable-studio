@@ -16,6 +16,8 @@ export const requestBrowserNotificationPermission = async (): Promise<Notificati
   return Notification.requestPermission();
 };
 
+export const supportsBrowserNotifications = (): boolean => "Notification" in window;
+
 const scheduleNotification = (id: string, when: number, title: string, body: string): void => {
   const delay = when - Date.now();
 

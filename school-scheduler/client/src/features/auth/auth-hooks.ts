@@ -8,13 +8,15 @@ import { queryClient } from "@/lib/query-client";
 
 import {
   currentUserRequest,
+  googleRegisterRequest,
   googleLoginRequest,
   loginRequest,
   logoutRequest,
   refreshSessionRequest,
+  registerRequest,
 } from "./auth-api";
 import { useAuth } from "./auth-context";
-import type { GoogleLoginCredentials, LoginCredentials } from "./auth-types";
+import type { GoogleLoginCredentials, LoginCredentials, RegisterCredentials } from "./auth-types";
 
 const getErrorMessage = (error: unknown): string => {
   if (error instanceof ApiClientError && error.code === "NETWORK_ERROR") {
@@ -84,6 +86,64 @@ export const useGoogleLogin = () => {
       const from = (location.state as { from?: Location } | null)?.from?.pathname;
 
       navigate(from ?? appRoutes.dashboard, { replace: true });
+    },
+  });
+};
+
+export const useRegister = () => {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  return useMutation({
+    mutationFn: (credentials: RegisterCredentials) => registerRequest(credentials),
+    onError: (error) => {
+      showToast({
+        description:
+          error instanceof ApiClientError && error.status === 409
+            ? "An account already exists for this email."
+            : getErrorMessage(error),
+        title: "Registration failed",
+        variant: "warning",
+      });
+    },
+    onSuccess: (session, variables) => {
+      auth.setSession(session, variables.rememberMe);
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      showToast({
+        title: "Account created",
+        variant: "success",
+      });
+      navigate(appRoutes.onboarding, { replace: true });
+    },
+  });
+};
+
+export const useGoogleRegister = () => {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  return useMutation({
+    mutationFn: (credentials: GoogleLoginCredentials) => googleRegisterRequest(credentials),
+    onError: (error) => {
+      showToast({
+        description:
+          error instanceof ApiClientError && error.status === 409
+            ? "An account already exists for this Google profile."
+            : getErrorMessage(error),
+        title: "Google registration failed",
+        variant: "warning",
+      });
+    },
+    onSuccess: (session, variables) => {
+      auth.setSession(session, variables.rememberMe);
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      showToast({
+        title: "Account created",
+        variant: "success",
+      });
+      navigate(appRoutes.onboarding, { replace: true });
     },
   });
 };

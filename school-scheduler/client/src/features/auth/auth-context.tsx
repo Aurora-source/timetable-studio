@@ -40,7 +40,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const refreshSkewMs = 60_000;
 
 const isLoginRoute = (path: string): boolean =>
-  path === appRoutes.login || path === appRoutes.sessionExpired;
+  path === appRoutes.login || path === appRoutes.register || path === appRoutes.sessionExpired;
 
 const redirectToSessionExpired = (): void => {
   if (!isLoginRoute(window.location.pathname)) {
@@ -102,7 +102,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const currentSession = sessionRef.current ?? readStoredAuthSession();
 
-    if (!currentSession || currentSession.refreshExpiresAt <= Date.now()) {
+    if (!currentSession) {
+      clearSession();
+      throw new Error("No refresh token is available.");
+    }
+
+    if (currentSession.refreshExpiresAt <= Date.now()) {
       clearSession({ redirect: true, sessionExpired: true });
       throw new Error("Refresh token expired.");
     }
@@ -127,15 +132,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      if (!readStoredAuthSession()) {
+        clearSession();
+        return;
+      }
+
       void refreshSession().catch(() => {
-        redirectToSessionExpired();
+        if (readStoredAuthSession()) {
+          redirectToSessionExpired();
+        }
       });
     });
 
     return () => {
       setUnauthorizedHandler(null);
     };
-  }, [refreshSession]);
+  }, [clearSession, refreshSession]);
 
   useEffect(() => {
     let isMounted = true;
@@ -151,7 +163,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       if (storedSession.refreshExpiresAt <= Date.now()) {
-        clearSession({ sessionExpired: true });
+        clearSession({ redirect: true, sessionExpired: true });
         return;
       }
 
