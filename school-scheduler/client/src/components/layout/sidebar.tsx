@@ -3,13 +3,19 @@ import { GraduationCap } from "lucide-react";
 import { Link, NavLink } from "react-router";
 
 import { useAuth } from "@/features/auth/auth-context";
+import { useSchool } from "@/features/schools/school-context";
 import { cn } from "@/lib/utils";
 
-import { getNavigationForRole } from "./navigation";
+import { getNavigationForWorkspace } from "./navigation";
 
 export const Sidebar = () => {
   const { user } = useAuth();
-  const navigation = getNavigationForRole(user?.role);
+  const { activeMembership, activeSchoolId } = useSchool();
+  const navigation = getNavigationForWorkspace({
+    activeSchoolId,
+    membershipRole: activeMembership?.role,
+    userRole: user?.role,
+  });
 
   return (
     <aside className="hidden min-h-screen w-64 shrink-0 border-r border-border bg-background px-4 py-5 lg:block">

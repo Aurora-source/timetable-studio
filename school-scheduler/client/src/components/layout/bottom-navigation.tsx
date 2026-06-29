@@ -1,13 +1,23 @@
 import { NavLink } from "react-router";
 
 import { useAuth } from "@/features/auth/auth-context";
+import { useSchool } from "@/features/schools/school-context";
 import { cn } from "@/lib/utils";
 
-import { getMobileNavigationForRole } from "./navigation";
+import {
+  getMobileNavigationForRole,
+  getNavigationForWorkspace,
+} from "./navigation";
 
 export const BottomNavigation = () => {
   const { user } = useAuth();
-  const navigation = getMobileNavigationForRole(user?.role);
+  const { activeMembership, activeSchoolId } = useSchool();
+  const workspaceNavigation = getNavigationForWorkspace({
+    activeSchoolId,
+    membershipRole: activeMembership?.role,
+    userRole: user?.role,
+  });
+  const navigation = getMobileNavigationForRole(user?.role, workspaceNavigation);
 
   return (
     <nav

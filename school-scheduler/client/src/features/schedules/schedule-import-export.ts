@@ -243,3 +243,37 @@ export const createPrintableTimetable = (schedules: ScheduleEntry[]): string => 
 </body>
 </html>`;
 };
+
+type PrintableWindow = {
+  document: {
+    close: () => void;
+    open: () => void;
+    write: (html: string) => void;
+  };
+  focus: () => void;
+  print: () => void;
+};
+
+export const openPrintableTimetable = (
+  html: string,
+  openWindow: () => PrintableWindow | null = () =>
+    window.open(
+      "",
+      "school-scheduler-print",
+      "width=1100,height=800",
+    ),
+): boolean => {
+  const printWindow = openWindow();
+
+  if (!printWindow) {
+    return false;
+  }
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+
+  return true;
+};

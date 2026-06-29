@@ -37,3 +37,15 @@ export type InvitationFormValues = {
   email: string;
   role: "SchoolAdmin" | "Teacher";
 };
+
+export type InvitationCreateResult = {
+  invitation: {
+    email: string;
+    expiresAt: string;
+    id: string;
+    role: InvitationFormValues["role"];
+    schoolId: string;
+    status: string;
+  };
+  token: string;
+};

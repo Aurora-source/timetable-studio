@@ -42,6 +42,7 @@ import {
 import type {
   ScheduleFilters,
   ScheduleFormValues,
+  ScheduleRequestEntry,
   ScheduleRequestFilters,
 } from "./schedule-types";
 
@@ -61,6 +62,15 @@ const getScheduleErrorDescription = (error: unknown): string => {
 
 const invalidateResources = () => {
   queryClient.invalidateQueries({ queryKey: ["schedule-resources"] });
+};
+
+export const cacheReviewedScheduleRequest = (
+  request: ScheduleRequestEntry,
+): void => {
+  queryClient.setQueryData(["schedule-request", request.id], request);
+  void queryClient.invalidateQueries({ queryKey: ["schedule-request", request.id] });
+  void queryClient.invalidateQueries({ queryKey: ["schedule-requests"] });
+  void queryClient.invalidateQueries({ queryKey: ["schedules"] });
 };
 
 export const useSchedules = (filters: ScheduleFilters, enabled = true) =>
@@ -229,9 +239,8 @@ export const useApproveRequest = () => {
         variant: "warning",
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["schedule-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+    onSuccess: ({ request }) => {
+      cacheReviewedScheduleRequest(request);
       showToast({
         title: "Request approved",
         variant: "success",
@@ -252,8 +261,8 @@ export const useRejectRequest = () => {
         variant: "warning",
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["schedule-requests"] });
+    onSuccess: (request) => {
+      cacheReviewedScheduleRequest(request);
       showToast({
         title: "Request rejected",
         variant: "success",
@@ -267,8 +276,9 @@ export const useCancelRequest = () => {
 
   return useMutation({
     mutationFn: cancelScheduleRequestRequest,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["schedule-requests"] });
+    onSuccess: (request) => {
+      queryClient.setQueryData(["schedule-request", request.id], request);
+      void queryClient.invalidateQueries({ queryKey: ["schedule-requests"] });
       showToast({
         title: "Request cancelled",
         variant: "success",

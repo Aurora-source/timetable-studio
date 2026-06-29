@@ -14,8 +14,9 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { queryClient } from "@/lib/query-client";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/features/auth/auth-context";
+import { queryClient } from "@/lib/query-client";
 
 import {
   acceptInvitationRequest,
@@ -34,6 +35,11 @@ import {
   type SchoolSettingsFormValues,
 } from "./settings-api";
 import { readActiveSchoolId, writeActiveSchoolId } from "./school-storage";
+import {
+  resolveActiveSchoolId,
+  schoolMembershipsQueryKey,
+  shouldLoadSchoolMemberships,
+} from "./school-workspace";
 import type {
   SchoolCreateResult,
   SchoolFormValues,
@@ -54,13 +60,15 @@ type SchoolContextValue = {
 const SchoolContext = createContext<SchoolContextValue | null>(null);
 
 export const SchoolProvider = ({ children }: { children: ReactNode }) => {
+  const auth = useAuth();
   const { showToast } = useToast();
   const [activeSchoolId, setActiveSchoolIdState] = useState<string | null>(() =>
     readActiveSchoolId(),
   );
   const schools = useQuery({
+    enabled: shouldLoadSchoolMemberships(auth.status),
     queryFn: listMySchoolsRequest,
-    queryKey: ["schools", "mine"],
+    queryKey: schoolMembershipsQueryKey(auth.user?.id),
   });
   const createSchool = useMutation({
     mutationFn: createSchoolRequest,
@@ -76,13 +84,15 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
       const createdSchoolId = getCreatedSchoolId(result);
 
       queryClient.setQueryData<SchoolMembership[]>(
-        ["schools", "mine"],
+        schoolMembershipsQueryKey(auth.user?.id),
         (currentMemberships = []) =>
           mergeSchoolMembership(currentMemberships, membership),
       );
       writeActiveSchoolId(createdSchoolId);
       setActiveSchoolIdState(createdSchoolId);
-      void queryClient.invalidateQueries({ queryKey: ["schools", "mine"] });
+      void queryClient.invalidateQueries({
+        queryKey: schoolMembershipsQueryKey(auth.user?.id),
+      });
       void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "schools",
       });
@@ -138,10 +148,17 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
     memberships.find((membership) => membership.schoolId === activeSchoolId) ?? null;
 
   useEffect(() => {
-    if (activeSchoolId && schools.data && !activeMembership) {
-      setActiveSchoolId(null);
+    if (schools.isSuccess) {
+      const resolvedSchoolId = resolveActiveSchoolId(
+        activeSchoolId,
+        memberships,
+      );
+
+      if (resolvedSchoolId !== activeSchoolId) {
+        setActiveSchoolId(resolvedSchoolId);
+      }
     }
-  }, [activeMembership, activeSchoolId, schools.data, setActiveSchoolId]);
+  }, [activeSchoolId, memberships, schools.isSuccess, setActiveSchoolId]);
 
   const value = useMemo<SchoolContextValue>(
     () => ({

@@ -30,8 +30,14 @@ import { useAuth } from "@/features/auth/auth-context";
 import type { AuthRole } from "@/features/auth/auth-types";
 import { isAdminRole } from "@/features/auth/permissions";
 import { useSchool } from "@/features/schools/school-context";
+import { CopyDayDialog } from "@/features/schedules/CopyDayDialog";
 import { DeleteScheduleDialog } from "@/features/schedules/DeleteScheduleDialog";
 import { ScheduleDialog } from "@/features/schedules/ScheduleDialog";
+import {
+  checkScheduleConflictsRequest,
+  createScheduleRequest as createScheduleApiRequest,
+} from "@/features/schedules/schedule-api";
+import { copySchedulesBetweenDays } from "@/features/schedules/schedule-copy";
 import {
   useCreateSchedule,
   useCreateScheduleRequest,
@@ -44,6 +50,7 @@ import {
 import {
   createPrintableTimetable,
   downloadTextFile,
+  openPrintableTimetable,
   parseScheduleCsv,
   schedulesToCsv,
 } from "@/features/schedules/schedule-import-export";
@@ -107,6 +114,8 @@ export const SchedulePage = () => {
   const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
   const [isScheduleDialogOpen, setIsScheduleDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isCopyDialogOpen, setIsCopyDialogOpen] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState<ScheduleEntry | null>(null);
   const [pendingDefaults, setPendingDefaults] = useState<Partial<ScheduleFormValues>>({});
   const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
@@ -346,25 +355,51 @@ export const SchedulePage = () => {
     });
   };
 
-  const handleCopyMondayToTuesday = () => {
-    const mondaySchedules = visibleSchedules.filter((schedule) => schedule.dayOfWeek === "Monday");
-
-    if (mondaySchedules.length === 0) {
+  const handleCopyScheduleDay = async (
+    sourceDay: ScheduleEntry["dayOfWeek"],
+    targetDays: ScheduleEntry["dayOfWeek"][],
+  ) => {
+    if (!visibleSchedules.some((schedule) => schedule.dayOfWeek === sourceDay)) {
       showToast({
-        description: "There are no Monday entries in the current view.",
+        description: `There are no ${sourceDay} entries in the current view.`,
         title: "Nothing to copy",
         variant: "warning",
       });
       return;
     }
 
-    mondaySchedules.forEach((schedule) => {
-      createSchedule.mutate({
-        ...scheduleToFormValues(schedule),
-        dayOfWeek: "Tuesday",
-        reason: "Copied from Monday.",
+    setIsCopying(true);
+
+    try {
+      const result = await copySchedulesBetweenDays({
+        checkConflicts: checkScheduleConflictsRequest,
+        createSchedule: createScheduleApiRequest,
+        schedules: visibleSchedules,
+        sourceDay,
+        targetDays,
       });
-    });
+      await schedules.refetch();
+      setIsCopyDialogOpen(false);
+      showToast({
+        description:
+          result.skipped > 0
+            ? `${result.copied} copied; ${result.skipped} conflicting entries skipped.`
+            : `${result.copied} schedule entries copied.`,
+        title: result.skipped > 0 ? "Schedule copied with warnings" : "Schedule copied",
+        variant: result.skipped > 0 ? "warning" : "success",
+      });
+    } catch (error) {
+      showToast({
+        description:
+          error instanceof ApiClientError
+            ? error.message
+            : "The selected schedule days could not be copied.",
+        title: "Schedule not copied",
+        variant: "warning",
+      });
+    } finally {
+      setIsCopying(false);
+    }
   };
 
   const handleClearSchedules = (scope: "day" | "week") => {
@@ -415,21 +450,13 @@ export const SchedulePage = () => {
       return;
     }
 
-    const printWindow = window.open("", "_blank", "noopener,noreferrer");
-
-    if (!printWindow) {
+    if (!openPrintableTimetable(createPrintableTimetable(visibleSchedules))) {
       showToast({
         description: "Allow pop-ups for this site to open the printable timetable.",
         title: "Print blocked",
         variant: "warning",
       });
-      return;
     }
-
-    printWindow.document.write(createPrintableTimetable(visibleSchedules));
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
   };
 
   const handleImportCsv = async (file: File | undefined) => {
@@ -583,13 +610,13 @@ export const SchedulePage = () => {
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={!canUseDirectTools || resources.isLoading}
-              onClick={handleCopyMondayToTuesday}
+              onClick={() => setIsCopyDialogOpen(true)}
               size="sm"
               type="button"
               variant="secondary"
             >
               <Copy aria-hidden="true" size={15} />
-              Copy Mon to Tue
+              Copy day
             </Button>
             <Button
               disabled={!canUseDirectTools || resources.isLoading}
@@ -794,6 +821,15 @@ export const SchedulePage = () => {
         subjects={subjects}
         teachers={teachers}
         timeSlots={timeSlots}
+      />
+
+      <CopyDayDialog
+        isCopying={isCopying}
+        onOpenChange={setIsCopyDialogOpen}
+        onSubmit={(sourceDay, targetDays) =>
+          void handleCopyScheduleDay(sourceDay, targetDays)
+        }
+        open={isCopyDialogOpen}
       />
 
       <DeleteScheduleDialog

@@ -144,10 +144,40 @@ export const getNavigationForRole = (
 ): NavigationItem[] =>
   role ? primaryNavigation.filter((item) => item.roles.includes(role)) : [];
 
+const personalNavigationOrder = [
+  "Dashboard",
+  "Schedule",
+  "Classes",
+  "Rooms",
+  "Subjects",
+  "Time Slots",
+  "Notifications",
+  "Create School",
+  "Settings",
+];
+
+export const getNavigationForWorkspace = ({
+  activeSchoolId,
+  membershipRole,
+  userRole,
+}: {
+  activeSchoolId: string | null;
+  membershipRole: AuthRole | null | undefined;
+  userRole: AuthRole | null | undefined;
+}): NavigationItem[] => {
+  if (!activeSchoolId) {
+    return personalNavigationOrder
+      .map((label) => primaryNavigation.find((item) => item.label === label))
+      .filter((item): item is NavigationItem => Boolean(item));
+  }
+
+  return getNavigationForRole(membershipRole ?? userRole);
+};
+
 export const getMobileNavigationForRole = (
   role: AuthRole | null | undefined,
+  navigation = getNavigationForRole(role),
 ): NavigationItem[] => {
-  const navigation = getNavigationForRole(role);
   const preferredLabels =
     role === "Teacher"
       ? ["Dashboard", "Schedule", "My Requests"]

@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/api";
 
 import { parseSchoolCreateResult } from "./school-creation";
 import type {
+  InvitationCreateResult,
   InvitationFormValues,
   SchoolCreateResult,
   SchoolFormValues,
@@ -34,8 +35,8 @@ export const createInvitationRequest = ({
 }: {
   schoolId: string;
   values: InvitationFormValues;
-}): Promise<{ invitation: unknown; token: string }> =>
-  apiRequest<{ invitation: unknown; token: string }>(
+}): Promise<InvitationCreateResult> =>
+  apiRequest<InvitationCreateResult>(
     `/api/schools/${schoolId}/invitations`,
     {
       body: JSON.stringify(values),

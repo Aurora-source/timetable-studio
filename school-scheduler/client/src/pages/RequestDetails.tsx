@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
 import { isAdminRole } from "@/features/auth/permissions";
+import { useSchool } from "@/features/schools/school-context";
 import {
   getRequestMeta,
   getRequestTitle,
@@ -30,13 +31,18 @@ import {
 export const RequestDetailsPage = () => {
   const { requestId } = useParams();
   const { user } = useAuth();
+  const { activeMembership, activeSchoolId } = useSchool();
   const request = useScheduleRequest(requestId ?? null);
   const approveRequest = useApproveRequest();
   const rejectRequest = useRejectRequest();
   const cancelRequest = useCancelRequest();
   const [comments, setComments] = useState("");
   const [overrideConflicts, setOverrideConflicts] = useState(false);
-  const canReview = isAdminRole(user?.role);
+  const canReview =
+    Boolean(activeSchoolId) &&
+    (activeMembership?.role === "SchoolOwner" ||
+      activeMembership?.role === "SchoolAdmin" ||
+      isAdminRole(user?.role));
   const canCancel =
     user?.role === "Teacher" &&
     request.data?.requestStatus === "Pending" &&
@@ -112,7 +118,7 @@ export const RequestDetailsPage = () => {
               placeholder="Optional comments"
               value={comments}
             />
-            {canReview ? (
+            {canReview && isPending ? (
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Checkbox
                   checked={overrideConflicts}
@@ -123,7 +129,7 @@ export const RequestDetailsPage = () => {
               </label>
             ) : null}
             <div className="flex flex-col gap-2">
-              {canReview ? (
+              {canReview && isPending ? (
                 <>
                   <Button
                     disabled={!isPending || approveRequest.isPending}
@@ -164,6 +170,16 @@ export const RequestDetailsPage = () => {
                 >
                   Cancel request
                 </Button>
+              ) : null}
+              {!isPending ? (
+                <div className="rounded-xl border border-border bg-background p-4 text-sm">
+                  <p className="font-medium">
+                    Request {scheduleRequest.requestStatus.toLowerCase()}
+                  </p>
+                  <p className="mt-1 text-muted-foreground">
+                    This review is final and no further action is available.
+                  </p>
+                </div>
               ) : null}
             </div>
           </CardContent>

@@ -1,5 +1,6 @@
 import { appRoutes } from "@school-scheduler/shared";
-import { Bell, CalendarDays, Palette, SlidersHorizontal } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Bell, CalendarDays, Copy, Mail, Palette, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -15,7 +16,11 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useToast } from "@/components/ui/toast";
+import { ApiClientError } from "@/lib/api";
+import { createInvitationRequest } from "@/features/schools/school-api";
 import { useSchool } from "@/features/schools/school-context";
+import type { InvitationFormValues } from "@/features/schools/school-types";
 import {
   accentColors,
   defaultUserSettings,
@@ -43,11 +48,51 @@ const schoolSetupLinks: Array<[label: string, href: string]> = [
 
 export const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
-  const { acceptInvitation, activeSchoolId, schoolSettings, updateSchoolSettings } = useSchool();
+  const {
+    acceptInvitation,
+    activeMembership,
+    activeSchoolId,
+    schoolSettings,
+    updateSchoolSettings,
+  } = useSchool();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
-  const [invitationToken, setInvitationToken] = useState("");
+  const [invitationToken, setInvitationToken] = useState(
+    () => searchParams.get("invitation") ?? "",
+  );
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] =
+    useState<InvitationFormValues["role"]>("Teacher");
+  const [invitationLink, setInvitationLink] = useState("");
   const showSchoolNextSteps = Boolean(activeSchoolId && searchParams.get("newSchool"));
+  const canInvite =
+    Boolean(activeSchoolId) &&
+    (activeMembership?.role === "SchoolOwner" ||
+      activeMembership?.role === "SchoolAdmin");
+  const createInvitation = useMutation({
+    mutationFn: createInvitationRequest,
+    onError: (error) => {
+      showToast({
+        description:
+          error instanceof ApiClientError
+            ? error.message
+            : "The invitation could not be created.",
+        title: "Invitation not created",
+        variant: "warning",
+      });
+    },
+    onSuccess: ({ token }) => {
+      const link = `${window.location.origin}${appRoutes.settings}?invitation=${encodeURIComponent(token)}`;
+
+      setInvitationLink(link);
+      setInviteEmail("");
+      showToast({
+        title: "Invitation created",
+        variant: "success",
+      });
+    },
+  });
 
   useEffect(() => {
     saveUserSettings(settings);
@@ -79,17 +124,109 @@ export const SettingsPage = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <div className="w-full rounded-xl border border-border bg-background p-3 text-sm">
-              <p className="font-medium">Invite teachers</p>
-              <p className="mt-1 text-muted-foreground">
-                Invite your team after the timetable structure is ready.
-              </p>
-            </div>
+            {canInvite ? (
+              <Button asChild type="button" variant="secondary">
+                <a href="#school-invitations">Invite teachers</a>
+              </Button>
+            ) : null}
             {schoolSetupLinks.map(([label, href]) => (
               <Button asChild key={href} type="button" variant="secondary">
                 <Link to={href}>{label}</Link>
               </Button>
             ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {canInvite && activeSchoolId ? (
+        <Card id="school-invitations">
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
+                <Mail aria-hidden="true" size={18} />
+              </span>
+              <div>
+                <CardTitle>Invite school members</CardTitle>
+                <CardDescription>
+                  Generate a seven-day invitation link for a teacher or school admin.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form
+              className="grid gap-3 sm:grid-cols-[1fr_180px_auto]"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createInvitation.mutate({
+                  schoolId: activeSchoolId,
+                  values: {
+                    email: inviteEmail,
+                    role: inviteRole,
+                  },
+                });
+              }}
+            >
+              <Input
+                aria-label="Invitee email"
+                onChange={(event) => setInviteEmail(event.target.value)}
+                placeholder="teacher@school.edu"
+                required
+                type="email"
+                value={inviteEmail}
+              />
+              <Select
+                aria-label="Invitation role"
+                onChange={(event) =>
+                  setInviteRole(
+                    event.target.value as InvitationFormValues["role"],
+                  )
+                }
+                value={inviteRole}
+              >
+                <option value="Teacher">Teacher</option>
+                <option value="SchoolAdmin">School admin</option>
+              </Select>
+              <Button
+                disabled={!inviteEmail || createInvitation.isPending}
+                type="submit"
+              >
+                {createInvitation.isPending ? "Creating" : "Create invite"}
+              </Button>
+            </form>
+            {invitationLink ? (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  aria-label="Invitation link"
+                  readOnly
+                  value={invitationLink}
+                />
+                <Button
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(invitationLink)
+                      .then(() =>
+                        showToast({
+                          title: "Invitation link copied",
+                          variant: "success",
+                        }),
+                      )
+                      .catch(() =>
+                        showToast({
+                          description: "Select and copy the link manually.",
+                          title: "Clipboard unavailable",
+                          variant: "warning",
+                        }),
+                      );
+                  }}
+                  type="button"
+                  variant="secondary"
+                >
+                  <Copy aria-hidden="true" size={16} />
+                  Copy link
+                </Button>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
