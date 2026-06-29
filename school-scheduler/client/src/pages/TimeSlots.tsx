@@ -29,12 +29,34 @@ const slotTypeSuggestions = [
 ];
 
 const initialForm = {
-  endTime: "",
+  duration: "45",
   isBreak: false,
   label: "",
   slotType: "Period",
-  sortOrder: "0",
+  sortOrder: "1",
   startTime: "",
+};
+
+const timeToMinutes = (value: string): number => {
+  const [hours = "0", minutes = "0"] = value.split(":");
+
+  return Number(hours) * 60 + Number(minutes);
+};
+
+const calculateEndTime = (startTime: string, duration: string): string => {
+  const durationMinutes = Number(duration);
+
+  if (!startTime || !Number.isInteger(durationMinutes) || durationMinutes < 1) {
+    return "";
+  }
+
+  const endMinutes = timeToMinutes(startTime) + durationMinutes;
+
+  if (endMinutes >= 24 * 60) {
+    return "";
+  }
+
+  return `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
 };
 
 export const TimeSlotsPage = () => {
@@ -45,8 +67,8 @@ export const TimeSlotsPage = () => {
   const [form, setForm] = useState(initialForm);
   const isPending =
     mutations.createTimeSlot.isPending || mutations.updateTimeSlot.isPending;
-  const hasInvalidTimeRange =
-    Boolean(form.startTime && form.endTime) && form.endTime <= form.startTime;
+  const endTime = calculateEndTime(form.startTime, form.duration);
+  const hasInvalidDuration = Boolean(form.startTime) && !endTime;
 
   const resetForm = () => {
     setEditingTimeSlot(null);
@@ -54,19 +76,22 @@ export const TimeSlotsPage = () => {
   };
 
   const startEditing = (timeSlot: TimeSlotOption) => {
+    const startTime = timeFromTimeSlot(timeSlot.startTime);
+    const savedEndTime = timeFromTimeSlot(timeSlot.endTime);
+
     setEditingTimeSlot(timeSlot);
     setForm({
-      endTime: timeFromTimeSlot(timeSlot.endTime),
+      duration: String(timeToMinutes(savedEndTime) - timeToMinutes(startTime)),
       isBreak: timeSlot.isBreak,
       label: timeSlot.label,
       slotType: timeSlot.slotType,
       sortOrder: String(timeSlot.sortOrder),
-      startTime: timeFromTimeSlot(timeSlot.startTime),
+      startTime,
     });
   };
 
   const toValues = (): TimeSlotFormValues => ({
-    endTime: form.endTime,
+    endTime,
     isBreak: form.isBreak,
     label: form.label.trim(),
     periodNumber:
@@ -97,7 +122,7 @@ export const TimeSlotsPage = () => {
           mutations.createTimeSlot.mutate(values, { onSuccess });
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <div className="space-y-2 lg:col-span-2">
             <label className="text-sm font-medium" htmlFor="time-slot-label">
               Label
@@ -130,7 +155,7 @@ export const TimeSlotsPage = () => {
               ))}
             </datalist>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 lg:col-span-2">
             <label className="text-sm font-medium" htmlFor="time-slot-order">
               Sort order
             </label>
@@ -158,18 +183,26 @@ export const TimeSlotsPage = () => {
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="time-slot-end">
-              End time
+            <label className="text-sm font-medium" htmlFor="time-slot-duration">
+              Duration (minutes)
             </label>
             <Input
-              aria-describedby={hasInvalidTimeRange ? "time-slot-time-error" : undefined}
-              id="time-slot-end"
+              aria-describedby={hasInvalidDuration ? "time-slot-time-error" : undefined}
+              id="time-slot-duration"
+              max={720}
+              min={1}
               onChange={(event) =>
-                setForm((current) => ({ ...current, endTime: event.target.value }))
+                setForm((current) => ({ ...current, duration: event.target.value }))
               }
-              type="time"
-              value={form.endTime}
+              type="number"
+              value={form.duration}
             />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="time-slot-end">
+              Calculated end time
+            </label>
+            <Input id="time-slot-end" placeholder="--:--" readOnly value={endTime} />
           </div>
           <label className="flex h-10 items-center gap-2 self-end text-sm font-medium">
             <Checkbox
@@ -192,8 +225,8 @@ export const TimeSlotsPage = () => {
                 !form.label.trim() ||
                 !form.slotType.trim() ||
                 !form.startTime ||
-                !form.endTime ||
-                hasInvalidTimeRange
+                !endTime ||
+                hasInvalidDuration
               }
               type="submit"
             >
@@ -205,9 +238,9 @@ export const TimeSlotsPage = () => {
             </Button>
           </div>
         </div>
-        {hasInvalidTimeRange ? (
+        {hasInvalidDuration ? (
           <p className="text-sm text-red-500" id="time-slot-time-error" role="alert">
-            End time must be after start time.
+            Enter a positive duration that ends before midnight.
           </p>
         ) : null}
       </form>

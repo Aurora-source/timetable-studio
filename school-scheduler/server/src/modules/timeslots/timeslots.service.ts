@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { getPrisma } from "../../config/prisma.js";
 import type {
   ListQueryInput,
@@ -11,6 +13,74 @@ import {
   createWorkspaceWhere,
   requireWorkspaceWriteAccess,
 } from "../../utils/school-scope.js";
+
+const throwWorkspaceConflict = (field: "periodNumber" | "sortOrder"): never => {
+  if (field === "sortOrder") {
+    throw new ApiError(
+      409,
+      "TIMESLOT_ORDER_CONFLICT",
+      "Time slot order already exists in this workspace.",
+    );
+  }
+
+  throw new ApiError(
+    409,
+    "TIMESLOT_PERIOD_CONFLICT",
+    "Time slot period already exists in this workspace.",
+  );
+};
+
+const validateWorkspaceUniqueness = async ({
+  excludeId,
+  periodNumber,
+  scope,
+  sortOrder,
+}: {
+  excludeId?: string;
+  periodNumber: number;
+  scope: SchoolScope;
+  sortOrder: number;
+}) => {
+  const prisma = await getPrisma();
+  const duplicate = await prisma.timeSlot.findFirst({
+    select: {
+      periodNumber: true,
+      sortOrder: true,
+    },
+    where: {
+      ...createWorkspaceWhere(scope),
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+      OR: [{ periodNumber }, { sortOrder }],
+    },
+  });
+
+  if (duplicate?.sortOrder === sortOrder) {
+    throwWorkspaceConflict("sortOrder");
+  }
+
+  if (duplicate?.periodNumber === periodNumber) {
+    throwWorkspaceConflict("periodNumber");
+  }
+};
+
+const handleUniqueConstraintError = (error: unknown): never => {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    const target = Array.isArray(error.meta?.target)
+      ? error.meta.target.map(String)
+      : [];
+
+    throwWorkspaceConflict(
+      target.some((field) => field.includes("sort_order") || field.includes("sortOrder"))
+        ? "sortOrder"
+        : "periodNumber",
+    );
+  }
+
+  throw error;
+};
 
 export const timeSlotsService = {
   listTimeSlots: async ({ limit, offset }: ListQueryInput, scope: SchoolScope) => {
@@ -40,19 +110,29 @@ export const timeSlotsService = {
       userId: actorId,
     });
 
-    return prisma.timeSlot.create({
-      data: {
-        endTime: input.endTime,
-        isBreak: input.isBreak,
-        label: input.label,
-        ownerId: scope.schoolId ? null : actorId,
-        periodNumber: input.periodNumber,
-        schoolId: scope.schoolId,
-        slotType: input.slotType,
-        sortOrder: input.sortOrder,
-        startTime: input.startTime,
-      },
+    await validateWorkspaceUniqueness({
+      periodNumber: input.periodNumber,
+      scope,
+      sortOrder: input.sortOrder,
     });
+
+    try {
+      return await prisma.timeSlot.create({
+        data: {
+          endTime: input.endTime,
+          isBreak: input.isBreak,
+          label: input.label,
+          ownerId: scope.schoolId ? null : actorId,
+          periodNumber: input.periodNumber,
+          schoolId: scope.schoolId,
+          slotType: input.slotType,
+          sortOrder: input.sortOrder,
+          startTime: input.startTime,
+        },
+      });
+    } catch (error) {
+      return handleUniqueConstraintError(error);
+    }
   },
 
   updateTimeSlot: async ({
@@ -83,20 +163,31 @@ export const timeSlotsService = {
       userId: actorId,
     });
 
-    return prisma.timeSlot.update({
-      data: {
-        endTime: input.endTime,
-        isBreak: input.isBreak,
-        label: input.label,
-        periodNumber: input.periodNumber,
-        slotType: input.slotType,
-        sortOrder: input.sortOrder,
-        startTime: input.startTime,
-      },
-      where: {
-        id: timeSlotId,
-      },
+    await validateWorkspaceUniqueness({
+      excludeId: timeSlotId,
+      periodNumber: input.periodNumber ?? timeSlot.periodNumber,
+      scope,
+      sortOrder: input.sortOrder ?? timeSlot.sortOrder,
     });
+
+    try {
+      return await prisma.timeSlot.update({
+        data: {
+          endTime: input.endTime,
+          isBreak: input.isBreak,
+          label: input.label,
+          periodNumber: input.periodNumber,
+          slotType: input.slotType,
+          sortOrder: input.sortOrder,
+          startTime: input.startTime,
+        },
+        where: {
+          id: timeSlotId,
+        },
+      });
+    } catch (error) {
+      return handleUniqueConstraintError(error);
+    }
   },
 
   deleteTimeSlot: async ({

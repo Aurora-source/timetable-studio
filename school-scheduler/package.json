@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @school-scheduler/shared build && concurrently -k -n shared,server,client -c gray,green,blue \"pnpm --filter @school-scheduler/shared dev\" \"pnpm --filter @school-scheduler/server dev\" \"pnpm --filter @school-scheduler/client dev\"",
     "build": "pnpm --filter @school-scheduler/shared build && pnpm --filter @school-scheduler/server build && pnpm --filter @school-scheduler/client build",
     "start": "pnpm --filter @school-scheduler/server start",
-    "test": "pnpm --filter @school-scheduler/server test",
+    "test": "pnpm --filter @school-scheduler/server test && pnpm --filter @school-scheduler/client test",
     "typecheck": "pnpm --filter @school-scheduler/shared build && pnpm --filter @school-scheduler/server typecheck && pnpm --filter @school-scheduler/client typecheck",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",

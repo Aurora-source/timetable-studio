@@ -32,9 +32,9 @@ export const listPlatformSchoolsController: RequestHandler = asyncHandler(
 export const createSchoolController: RequestHandler = asyncHandler(
   async (request, response) => {
     const input = schoolCreateSchema.parse(request.body);
-    const school = await schoolsService.createSchool(request.auth?.userId ?? "", input);
+    const result = await schoolsService.createSchool(request.auth?.userId ?? "", input);
 
-    sendData(response, request, school, 201);
+    sendData(response, request, result, 201);
   },
 );
 

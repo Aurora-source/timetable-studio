@@ -352,7 +352,9 @@ export const useResourceMutations = () => {
       description:
         error instanceof ApiClientError && error.code === "NETWORK_ERROR"
           ? "Check your connection and try again."
-          : "Check the fields and try again.",
+          : error instanceof ApiClientError
+            ? error.message
+            : "Check the fields and try again.",
       title,
       variant: "warning",
     });

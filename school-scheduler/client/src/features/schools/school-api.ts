@@ -1,7 +1,9 @@
 import { apiRequest } from "@/lib/api";
 
+import { parseSchoolCreateResult } from "./school-creation";
 import type {
   InvitationFormValues,
+  SchoolCreateResult,
   SchoolFormValues,
   SchoolMembership,
   SchoolSummary,
@@ -12,8 +14,8 @@ export const listMySchoolsRequest = (): Promise<SchoolMembership[]> =>
 
 export const createSchoolRequest = (
   values: SchoolFormValues,
-): Promise<SchoolSummary> =>
-  apiRequest<SchoolSummary>("/api/schools", {
+): Promise<SchoolCreateResult> =>
+  apiRequest<unknown>("/api/schools", {
     body: JSON.stringify({
       academicYear: values.academicYear,
       country: values.country.trim() || null,
@@ -24,7 +26,7 @@ export const createSchoolRequest = (
       workingDays: values.workingDays,
     }),
     method: "POST",
-  });
+  }).then(parseSchoolCreateResult);
 
 export const createInvitationRequest = ({
   schoolId,

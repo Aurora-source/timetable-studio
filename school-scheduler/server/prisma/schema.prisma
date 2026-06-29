@@ -304,6 +304,8 @@ model TimeSlot {
 
   @@unique([schoolId, periodNumber])
   @@unique([ownerId, periodNumber])
+  @@unique([schoolId, sortOrder])
+  @@unique([ownerId, sortOrder])
   @@index([schoolId])
   @@index([ownerId])
   @@index([slotType])

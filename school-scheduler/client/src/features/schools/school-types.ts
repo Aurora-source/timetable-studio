@@ -17,6 +17,12 @@ export type SchoolMembership = {
   school: SchoolSummary;
 };
 
+export type SchoolCreateResult = {
+  activeRole: SchoolMembership["role"];
+  membership: SchoolMembership;
+  school: SchoolSummary;
+};
+
 export type SchoolFormValues = {
   academicYear: string;
   country: string;

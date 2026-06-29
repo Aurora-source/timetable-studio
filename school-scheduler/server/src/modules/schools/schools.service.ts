@@ -94,11 +94,14 @@ export const schoolsService = {
         },
       });
 
-      await transaction.schoolMembership.create({
+      const membership = await transaction.schoolMembership.create({
         data: {
           role: "SchoolOwner",
           schoolId: school.id,
           userId: ownerId,
+        },
+        include: {
+          school: true,
         },
       });
 
@@ -111,7 +114,11 @@ export const schoolsService = {
         },
       });
 
-      return school;
+      return {
+        activeRole: membership.role,
+        membership,
+        school: membership.school,
+      };
     });
   },
 

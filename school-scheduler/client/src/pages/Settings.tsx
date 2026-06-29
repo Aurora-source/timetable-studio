@@ -1,5 +1,7 @@
+import { appRoutes } from "@school-scheduler/shared";
 import { Bell, CalendarDays, Palette, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
@@ -32,12 +34,20 @@ const reminderLabels: Array<{ key: ReminderPreferenceKey; label: string }> = [
   { key: "morningSummary", label: "Morning summary" },
   { key: "tomorrowSummary", label: "Tomorrow preview" },
 ];
+const schoolSetupLinks: Array<[label: string, href: string]> = [
+  ["Add classes", appRoutes.classes],
+  ["Add rooms", appRoutes.rooms],
+  ["Add subjects", appRoutes.subjects],
+  ["Add time slots", appRoutes.timeSlots],
+];
 
 export const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
   const { acceptInvitation, activeSchoolId, schoolSettings, updateSchoolSettings } = useSchool();
+  const [searchParams] = useSearchParams();
   const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
   const [invitationToken, setInvitationToken] = useState("");
+  const showSchoolNextSteps = Boolean(activeSchoolId && searchParams.get("newSchool"));
 
   useEffect(() => {
     saveUserSettings(settings);
@@ -58,6 +68,31 @@ export const SettingsPage = () => {
           Tune the timetable experience for this browser.
         </p>
       </section>
+
+      {showSchoolNextSteps ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Set up your school workspace</CardTitle>
+            <CardDescription>
+              Add the timetable resources your school uses. You can invite teachers after the
+              structure is ready.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <div className="w-full rounded-xl border border-border bg-background p-3 text-sm">
+              <p className="font-medium">Invite teachers</p>
+              <p className="mt-1 text-muted-foreground">
+                Invite your team after the timetable structure is ready.
+              </p>
+            </div>
+            {schoolSetupLinks.map(([label, href]) => (
+              <Button asChild key={href} type="button" variant="secondary">
+                <Link to={href}>{label}</Link>
+              </Button>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

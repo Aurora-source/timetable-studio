@@ -23,19 +23,28 @@ import {
   listMySchoolsRequest,
 } from "./school-api";
 import {
+  getCreatedSchoolId,
+  getSchoolCreateErrorMessage,
+  mergeSchoolMembership,
+} from "./school-creation";
+import {
   getSchoolSettingsRequest,
   updateSchoolSettingsRequest,
   type SchoolSettings,
   type SchoolSettingsFormValues,
 } from "./settings-api";
 import { readActiveSchoolId, writeActiveSchoolId } from "./school-storage";
-import type { SchoolFormValues, SchoolMembership } from "./school-types";
+import type {
+  SchoolCreateResult,
+  SchoolFormValues,
+  SchoolMembership,
+} from "./school-types";
 
 type SchoolContextValue = {
   activeMembership: SchoolMembership | null;
   activeSchoolId: string | null;
   acceptInvitation: UseMutationResult<unknown, Error, string>;
-  createSchool: UseMutationResult<SchoolMembership["school"], Error, SchoolFormValues>;
+  createSchool: UseMutationResult<SchoolCreateResult, Error, SchoolFormValues>;
   memberships: SchoolMembership[];
   schoolSettings: UseQueryResult<SchoolSettings>;
   updateSchoolSettings: UseMutationResult<SchoolSettings, Error, SchoolSettingsFormValues>;
@@ -55,10 +64,33 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
   });
   const createSchool = useMutation({
     mutationFn: createSchoolRequest,
-    onSuccess: (school) => {
-      queryClient.invalidateQueries({ queryKey: ["schools"] });
-      setActiveSchoolId(school.id);
-      showToast({ title: "School created", variant: "success" });
+    onError: (error) => {
+      showToast({
+        description: getSchoolCreateErrorMessage(error),
+        title: "School not created",
+        variant: "warning",
+      });
+    },
+    onSuccess: (result) => {
+      const { membership } = result;
+      const createdSchoolId = getCreatedSchoolId(result);
+
+      queryClient.setQueryData<SchoolMembership[]>(
+        ["schools", "mine"],
+        (currentMemberships = []) =>
+          mergeSchoolMembership(currentMemberships, membership),
+      );
+      writeActiveSchoolId(createdSchoolId);
+      setActiveSchoolIdState(createdSchoolId);
+      void queryClient.invalidateQueries({ queryKey: ["schools", "mine"] });
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "schools",
+      });
+      showToast({
+        description: "Next, add classes, rooms, subjects, and time slots.",
+        title: "School created successfully.",
+        variant: "success",
+      });
     },
   });
   const schoolSettings = useQuery({
