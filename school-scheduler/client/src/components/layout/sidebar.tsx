@@ -26,7 +26,7 @@ export const Sidebar = () => {
         <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface">
           <GraduationCap aria-hidden="true" size={18} />
         </span>
-        School Scheduler
+        Timetable Studio
       </Link>
 
       <nav aria-label="Primary navigation" className="space-y-1">

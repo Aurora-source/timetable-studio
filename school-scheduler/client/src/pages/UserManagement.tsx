@@ -8,7 +8,7 @@ export const UserManagementPage = () => (
     icon={Users}
     items={[
       {
-        description: "School owners, admins, and personal teachers are governed by role middleware.",
+        description: "Institution owners, admins, and personal teachers are governed by role middleware.",
         id: "roles",
         meta: "Authorization active",
         title: "Role management",

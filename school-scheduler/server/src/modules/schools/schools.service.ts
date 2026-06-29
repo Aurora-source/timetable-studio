@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { Invitation } from "@prisma/client";
 
 import { getPrisma } from "../../config/prisma.js";
 import type {
@@ -8,6 +9,7 @@ import type {
   SchoolCreateInput,
 } from "../../database/database.schemas.js";
 import { ApiError } from "../../utils/api-error.js";
+import { emitRealtimeEvent } from "../../utils/realtime.js";
 import { requireSchoolMembership } from "../../utils/school-scope.js";
 
 const createSlug = (name: string): string =>
@@ -22,6 +24,110 @@ const hashInvitationToken = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 
 const createInvitationToken = (): string => randomBytes(32).toString("base64url");
+
+const validatePendingInvitation = (invitation: Invitation | null): Invitation => {
+  if (!invitation) {
+    throw new ApiError(404, "INVITATION_NOT_FOUND", "Invitation was not found.");
+  }
+
+  if (invitation.status === "Accepted") {
+    throw new ApiError(
+      409,
+      "INVITATION_ALREADY_USED",
+      "Invitation has already been used.",
+    );
+  }
+
+  if (invitation.status !== "Pending" || invitation.expiresAt <= new Date()) {
+    throw new ApiError(410, "INVITATION_EXPIRED", "Invitation has expired.");
+  }
+
+  return invitation;
+};
+
+const acceptInvitationRecord = async (
+  userId: string,
+  invitation: Invitation,
+) => {
+  const prisma = await getPrisma();
+  const user = await prisma.user.findUnique({
+    select: {
+      email: true,
+    },
+    where: {
+      id: userId,
+    },
+  });
+
+  if (!user) {
+    throw new ApiError(401, "AUTH_REQUIRED", "Login is required.");
+  }
+
+  if (
+    invitation.email &&
+    invitation.email.toLowerCase() !== user.email.toLowerCase()
+  ) {
+    throw new ApiError(
+      403,
+      "INVITATION_EMAIL_MISMATCH",
+      "This invitation was sent to another email address.",
+    );
+  }
+
+  const existingMembership = await prisma.schoolMembership.findUnique({
+    where: {
+      schoolId_userId: {
+        schoolId: invitation.schoolId,
+        userId,
+      },
+    },
+  });
+
+  if (existingMembership) {
+    throw new ApiError(
+      409,
+      "ALREADY_SCHOOL_MEMBER",
+      "You are already a member of this institution.",
+    );
+  }
+
+  return prisma.$transaction(async (transaction) => {
+    const membership = await transaction.schoolMembership.create({
+      data: {
+        role: invitation.role,
+        schoolId: invitation.schoolId,
+        userId,
+      },
+      include: {
+        school: true,
+      },
+    });
+    const acceptedInvitation = await transaction.invitation.update({
+      data: {
+        acceptedAt: new Date(),
+        acceptedById: userId,
+        status: "Accepted",
+      },
+      where: {
+        id: invitation.id,
+      },
+    });
+
+    await transaction.user.update({
+      data: {
+        role: invitation.role,
+      },
+      where: {
+        id: userId,
+      },
+    });
+
+    return {
+      invitation: acceptedInvitation,
+      membership,
+    };
+  });
+};
 
 export const schoolsService = {
   listMySchools: async (userId: string) => {
@@ -140,76 +246,116 @@ export const schoolsService = {
     });
 
     const token = createInvitationToken();
-    const invitation = await prisma.invitation.create({
-      data: {
-        email: input.email,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        invitedById: actorId,
-        role: input.role,
-        schoolId,
-        tokenHash: hashInvitationToken(token),
+    const email = input.email?.trim().toLowerCase() || null;
+    const recipient = email
+      ? await prisma.user.findFirst({
+          select: {
+            id: true,
+          },
+          where: {
+            email: {
+              equals: email,
+              mode: "insensitive",
+            },
+          },
+        })
+      : null;
+    const result = await prisma.$transaction(async (transaction) => {
+      const invitation = await transaction.invitation.create({
+        data: {
+          email,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          invitedById: actorId,
+          role: input.role,
+          schoolId,
+          tokenHash: hashInvitationToken(token),
+        },
+      });
+      const notification = recipient
+        ? await transaction.notification.create({
+            data: {
+              message: "You have a pending institution invitation.",
+              schoolId: null,
+              title: "Institution invitation",
+              type: "Info",
+              userId: recipient.id,
+            },
+          })
+        : null;
+
+      return { invitation, notification };
+    });
+
+    if (result.notification) {
+      emitRealtimeEvent("notification.created", result.notification);
+    }
+
+    return {
+      invitation: result.invitation,
+      token,
+    };
+  },
+
+  listPendingInvitations: async (userId: string) => {
+    const prisma = await getPrisma();
+    const user = await prisma.user.findUnique({
+      select: {
+        email: true,
+      },
+      where: {
+        id: userId,
       },
     });
 
-    return {
-      invitation,
-      token,
-    };
+    if (!user) {
+      throw new ApiError(401, "AUTH_REQUIRED", "Login is required.");
+    }
+
+    return prisma.invitation.findMany({
+      include: {
+        school: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      where: {
+        email: {
+          equals: user.email,
+          mode: "insensitive",
+        },
+        expiresAt: {
+          gt: new Date(),
+        },
+        status: "Pending",
+      },
+    });
   },
 
   acceptInvitation: async (userId: string, input: InvitationAcceptInput) => {
     const prisma = await getPrisma();
     const tokenHash = hashInvitationToken(input.token);
-    const invitation = await prisma.invitation.findUnique({
-      where: {
-        tokenHash,
-      },
-    });
-
-    if (!invitation || invitation.status !== "Pending" || invitation.expiresAt <= new Date()) {
-      throw new ApiError(400, "INVITATION_INVALID", "Invitation is invalid or expired.");
-    }
-
-    return prisma.$transaction(async (transaction) => {
-      await transaction.schoolMembership.upsert({
-        create: {
-          role: invitation.role,
-          schoolId: invitation.schoolId,
-          userId,
-        },
-        update: {
-          role: invitation.role,
-        },
+    const invitation = validatePendingInvitation(
+      await prisma.invitation.findUnique({
         where: {
-          schoolId_userId: {
-            schoolId: invitation.schoolId,
-            userId,
-          },
+          tokenHash,
         },
-      });
+      }),
+    );
 
-      const acceptedInvitation = await transaction.invitation.update({
-        data: {
-          acceptedAt: new Date(),
-          acceptedById: userId,
-          status: "Accepted",
-        },
+    return acceptInvitationRecord(userId, invitation);
+  },
+
+  acceptInvitationById: async (userId: string, invitationId: string) => {
+    const prisma = await getPrisma();
+    const invitation = validatePendingInvitation(
+      await prisma.invitation.findUnique({
         where: {
-          id: invitation.id,
+          id: invitationId,
         },
-      });
+      }),
+    );
 
-      await transaction.user.update({
-        data: {
-          role: invitation.role,
-        },
-        where: {
-          id: userId,
-        },
-      });
-
-      return acceptedInvitation;
-    });
+    return acceptInvitationRecord(userId, invitation);
   },
 
   deactivateSchool: async (schoolId: string) => {

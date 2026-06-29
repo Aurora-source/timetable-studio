@@ -96,7 +96,7 @@ export const submitSchoolCreation = async ({
 
 export const getSchoolCreateErrorMessage = (error: unknown): string => {
   if (!(error instanceof ApiClientError)) {
-    return "School creation failed. Please try again.";
+    return "Institution creation failed. Please try again.";
   }
 
   if (error.code === "NETWORK_ERROR") {

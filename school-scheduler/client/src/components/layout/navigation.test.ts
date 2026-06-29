@@ -18,7 +18,7 @@ describe("workspace navigation", () => {
       "Subjects",
       "Time Slots",
       "Notifications",
-      "Create School",
+      "Create Institution",
       "Settings",
     ]);
     expect(labels).not.toContain("Approvals");

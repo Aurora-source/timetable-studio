@@ -163,7 +163,7 @@ model SchoolMembership {
 model Invitation {
   id          String           @id @default(uuid()) @db.Uuid
   schoolId    String           @map("school_id") @db.Uuid
-  email       String           @db.VarChar(255)
+  email       String?          @db.VarChar(255)
   tokenHash   String           @unique @map("token_hash") @db.Text
   role        SchoolMemberRole
   status      InvitationStatus @default(Pending)

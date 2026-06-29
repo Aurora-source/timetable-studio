@@ -1,7 +1,7 @@
 import { appRoutes } from "@school-scheduler/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Bell, CalendarDays, Copy, Mail, Palette, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { useTheme } from "@/app/theme-provider";
@@ -20,6 +20,7 @@ import { useToast } from "@/components/ui/toast";
 import { ApiClientError } from "@/lib/api";
 import { createInvitationRequest } from "@/features/schools/school-api";
 import { useSchool } from "@/features/schools/school-context";
+import { copyInvitationLink } from "@/features/schools/invitation-utils";
 import type { InvitationFormValues } from "@/features/schools/school-types";
 import {
   accentColors,
@@ -65,6 +66,7 @@ export const SettingsPage = () => {
   const [inviteRole, setInviteRole] =
     useState<InvitationFormValues["role"]>("Teacher");
   const [invitationLink, setInvitationLink] = useState("");
+  const invitationLinkInputRef = useRef<HTMLInputElement | null>(null);
   const showSchoolNextSteps = Boolean(activeSchoolId && searchParams.get("newSchool"));
   const canInvite =
     Boolean(activeSchoolId) &&
@@ -117,7 +119,7 @@ export const SettingsPage = () => {
       {showSchoolNextSteps ? (
         <Card>
           <CardHeader>
-            <CardTitle>Set up your school workspace</CardTitle>
+            <CardTitle>Set up your institution workspace</CardTitle>
             <CardDescription>
               Add the timetable resources your school uses. You can invite teachers after the
               structure is ready.
@@ -148,7 +150,7 @@ export const SettingsPage = () => {
               <div>
                 <CardTitle>Invite school members</CardTitle>
                 <CardDescription>
-                  Generate a seven-day invitation link for a teacher or school admin.
+                  Generate a seven-day invitation link for a teacher or institution admin.
                 </CardDescription>
               </div>
             </div>
@@ -161,7 +163,7 @@ export const SettingsPage = () => {
                 createInvitation.mutate({
                   schoolId: activeSchoolId,
                   values: {
-                    email: inviteEmail,
+                    email: inviteEmail.trim() || null,
                     role: inviteRole,
                   },
                 });
@@ -170,8 +172,7 @@ export const SettingsPage = () => {
               <Input
                 aria-label="Invitee email"
                 onChange={(event) => setInviteEmail(event.target.value)}
-                placeholder="teacher@school.edu"
-                required
+                placeholder="Recipient email (optional)"
                 type="email"
                 value={inviteEmail}
               />
@@ -185,10 +186,10 @@ export const SettingsPage = () => {
                 value={inviteRole}
               >
                 <option value="Teacher">Teacher</option>
-                <option value="SchoolAdmin">School admin</option>
+                <option value="SchoolAdmin">Institution admin</option>
               </Select>
               <Button
-                disabled={!inviteEmail || createInvitation.isPending}
+                disabled={createInvitation.isPending}
                 type="submit"
               >
                 {createInvitation.isPending ? "Creating" : "Create invite"}
@@ -199,25 +200,37 @@ export const SettingsPage = () => {
                 <Input
                   aria-label="Invitation link"
                   readOnly
+                  ref={invitationLinkInputRef}
                   value={invitationLink}
                 />
                 <Button
                   onClick={() => {
-                    void navigator.clipboard
-                      .writeText(invitationLink)
-                      .then(() =>
+                    const input = invitationLinkInputRef.current;
+
+                    if (!input) {
+                      return;
+                    }
+
+                    void copyInvitationLink({
+                      clipboard: navigator.clipboard,
+                      input,
+                      link: invitationLink,
+                    }).then((result) => {
+                      if (result === "copied") {
                         showToast({
                           title: "Invitation link copied",
                           variant: "success",
-                        }),
-                      )
-                      .catch(() =>
-                        showToast({
-                          description: "Select and copy the link manually.",
-                          title: "Clipboard unavailable",
-                          variant: "warning",
-                        }),
-                      );
+                        });
+                        return;
+                      }
+
+                      showToast({
+                        description:
+                          "Copy blocked by browser. Link selected — press Ctrl+C.",
+                        title: "Link selected",
+                        variant: "warning",
+                      });
+                    });
                   }}
                   type="button"
                   variant="secondary"
@@ -295,7 +308,7 @@ export const SettingsPage = () => {
                 <SlidersHorizontal aria-hidden="true" size={18} />
               </span>
               <div>
-                <CardTitle>School workflow</CardTitle>
+                <CardTitle>Institution workflow</CardTitle>
                 <CardDescription>Control how teachers edit school-managed timetables.</CardDescription>
               </div>
             </div>
@@ -327,8 +340,8 @@ export const SettingsPage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Join a school</CardTitle>
-          <CardDescription>Use an invitation token from a school owner or admin.</CardDescription>
+          <CardTitle>Join an institution</CardTitle>
+          <CardDescription>Use an invitation token or link from an institution owner or admin.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -342,7 +355,7 @@ export const SettingsPage = () => {
           >
             <Input
               onChange={(event) => setInvitationToken(event.target.value)}
-              placeholder="Invitation token"
+              placeholder="Invitation token or link"
               value={invitationToken}
             />
             <Button disabled={!invitationToken || acceptInvitation.isPending} type="submit">

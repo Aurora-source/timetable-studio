@@ -50,7 +50,7 @@ export const PlatformPage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Schools</CardTitle>
+          <CardTitle>Institutions</CardTitle>
           <CardDescription>Tenant list for platform operations</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

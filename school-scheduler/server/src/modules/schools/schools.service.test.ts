@@ -91,4 +91,75 @@ describe("schoolsService", () => {
       }),
     );
   });
+
+  it("creates a personal notification for an existing invite recipient", async () => {
+    const recipientId = "44444444-4444-4444-8444-444444444444";
+    const invitation = {
+      acceptedAt: null,
+      acceptedById: null,
+      createdAt: new Date(),
+      email: "teacher@example.test",
+      expiresAt: new Date(Date.now() + 60_000),
+      id: createId(),
+      invitedById: ownerId,
+      role: "Teacher" as const,
+      schoolId,
+      status: "Pending" as const,
+      tokenHash: "token-hash",
+      updatedAt: new Date(),
+    };
+    const notification = {
+      createdAt: new Date(),
+      id: createId(),
+      isRead: false,
+      message: "You have a pending institution invitation.",
+      schoolId: null,
+      title: "Institution invitation",
+      type: "Info" as const,
+      userId: recipientId,
+    };
+    const transaction = {
+      invitation: {
+        create: vi.fn().mockResolvedValue(invitation),
+      },
+      notification: {
+        create: vi.fn().mockResolvedValue(notification),
+      },
+    };
+    const prisma = {
+      $transaction: async (
+        callback: (client: typeof transaction) => Promise<unknown>,
+      ) => callback(transaction),
+      schoolMembership: {
+        findUnique: vi.fn().mockResolvedValue({
+          role: "SchoolOwner",
+          schoolId,
+          userId: ownerId,
+        }),
+      },
+      user: {
+        findFirst: vi.fn().mockResolvedValue({ id: recipientId }),
+      },
+    };
+
+    mockedGetPrisma.mockResolvedValue(
+      prisma as unknown as Awaited<ReturnType<typeof getPrisma>>,
+    );
+
+    await schoolsService.createInvitation({
+      actorId: ownerId,
+      input: {
+        email: "teacher@example.test",
+        role: "Teacher",
+      },
+      schoolId,
+    });
+
+    expect(transaction.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        schoolId: null,
+        userId: recipientId,
+      }),
+    });
+  });
 });

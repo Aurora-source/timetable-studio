@@ -241,7 +241,7 @@ export const ScheduleDialog = ({
                     Create one first.
                   </Link>
                 ) : (
-                  "Ask a school administrator to create one first."
+                  "Ask an institution administrator to create one first."
                 )}
               </p>
             ) : null}

@@ -71,7 +71,7 @@ export const LoginPage = () => {
     <div className="grid min-h-screen bg-background px-4 py-6 text-foreground">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between self-start">
         <Link className="text-sm font-semibold" to={appRoutes.landing}>
-          School Scheduler
+          Timetable Studio
         </Link>
         <ThemeToggle />
       </div>
@@ -82,9 +82,9 @@ export const LoginPage = () => {
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface">
               <GraduationCap aria-hidden="true" size={22} />
             </div>
-            <CardTitle>School Scheduler</CardTitle>
+            <CardTitle>Timetable Studio</CardTitle>
             <CardDescription>
-              Sign in to manage schedules, approvals, and school operations.
+              Sign in to manage personal and institution timetables.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -188,7 +188,7 @@ export const LoginPage = () => {
               Version {import.meta.env.VITE_APP_VERSION ?? "0.1.0"}
             </p>
             <p className="mt-3 text-center text-sm text-muted-foreground">
-              New to School Scheduler?{" "}
+              New to Timetable Studio?{" "}
               <Link className="font-medium text-foreground" to={appRoutes.register}>
                 Create an account
               </Link>

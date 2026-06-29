@@ -34,13 +34,13 @@ export type SchoolFormValues = {
 };
 
 export type InvitationFormValues = {
-  email: string;
+  email: string | null;
   role: "SchoolAdmin" | "Teacher";
 };
 
 export type InvitationCreateResult = {
   invitation: {
-    email: string;
+    email: string | null;
     expiresAt: string;
     id: string;
     role: InvitationFormValues["role"];
@@ -48,4 +48,15 @@ export type InvitationCreateResult = {
     status: string;
   };
   token: string;
+};
+
+export type PendingInvitation = {
+  createdAt: string;
+  email: string;
+  expiresAt: string;
+  id: string;
+  role: InvitationFormValues["role"];
+  school: SchoolSummary;
+  schoolId: string;
+  status: "Pending";
 };

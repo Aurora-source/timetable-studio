@@ -23,6 +23,7 @@ import {
   createSchoolRequest,
   listMySchoolsRequest,
 } from "./school-api";
+import { getInvitationAcceptErrorMessage } from "./invitation-utils";
 import {
   getCreatedSchoolId,
   getSchoolCreateErrorMessage,
@@ -75,7 +76,7 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
     onError: (error) => {
       showToast({
         description: getSchoolCreateErrorMessage(error),
-        title: "School not created",
+        title: "Institution not created",
         variant: "warning",
       });
     },
@@ -98,7 +99,7 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
       });
       showToast({
         description: "Next, add classes, rooms, subjects, and time slots.",
-        title: "School created successfully.",
+        title: "Institution created successfully.",
         variant: "success",
       });
     },
@@ -119,20 +120,21 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["school-settings"] });
-      showToast({ title: "School settings saved", variant: "success" });
+      showToast({ title: "Institution settings saved", variant: "success" });
     },
   });
   const acceptInvitation = useMutation({
     mutationFn: acceptInvitationRequest,
-    onError: () => {
+    onError: (error) => {
       showToast({
-        description: "The invitation link may be expired or already used.",
+        description: getInvitationAcceptErrorMessage(error),
         title: "Invitation not accepted",
         variant: "warning",
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["schools"] });
+      queryClient.invalidateQueries({ queryKey: ["pending-invitations"] });
       showToast({ title: "Invitation accepted", variant: "success" });
     },
   });

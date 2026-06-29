@@ -52,10 +52,32 @@ export const createInvitationController: RequestHandler = asyncHandler(
   },
 );
 
+export const listPendingInvitationsController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const invitations = await schoolsService.listPendingInvitations(
+      request.auth?.userId ?? "",
+    );
+
+    sendData(response, request, invitations);
+  },
+);
+
 export const acceptInvitationController: RequestHandler = asyncHandler(
   async (request, response) => {
     const input = invitationAcceptSchema.parse(request.body);
     const invitation = await schoolsService.acceptInvitation(request.auth?.userId ?? "", input);
+
+    sendData(response, request, invitation);
+  },
+);
+
+export const acceptInvitationByIdController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const invitationId = databaseIdSchema.parse(request.params.invitationId);
+    const invitation = await schoolsService.acceptInvitationById(
+      request.auth?.userId ?? "",
+      invitationId,
+    );
 
     sendData(response, request, invitation);
   },

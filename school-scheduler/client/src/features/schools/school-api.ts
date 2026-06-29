@@ -1,9 +1,11 @@
 import { apiRequest } from "@/lib/api";
 
+import { normalizeInvitationToken } from "./invitation-utils";
 import { parseSchoolCreateResult } from "./school-creation";
 import type {
   InvitationCreateResult,
   InvitationFormValues,
+  PendingInvitation,
   SchoolCreateResult,
   SchoolFormValues,
   SchoolMembership,
@@ -49,6 +51,16 @@ export const listPlatformSchoolsRequest = (): Promise<SchoolSummary[]> =>
 
 export const acceptInvitationRequest = (token: string): Promise<unknown> =>
   apiRequest<unknown>("/api/schools/invitations/accept", {
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token: normalizeInvitationToken(token) }),
+    method: "POST",
+  });
+
+export const listPendingInvitationsRequest = (): Promise<PendingInvitation[]> =>
+  apiRequest<PendingInvitation[]>("/api/schools/invitations/pending");
+
+export const acceptInvitationByIdRequest = (
+  invitationId: string,
+): Promise<unknown> =>
+  apiRequest<unknown>(`/api/schools/invitations/${invitationId}/accept`, {
     method: "POST",
   });

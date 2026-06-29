@@ -12,7 +12,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useSchedules } from "@/features/schedules/schedule-hooks";
+import { calculateFreePeriods } from "@/features/schedules/free-periods";
+import {
+  useSchedules,
+  useTimeSlots,
+} from "@/features/schedules/schedule-hooks";
 import { formatTimeSlot, weekdays } from "@/features/schedules/schedule-utils";
 import {
   requestBrowserNotificationPermission,
@@ -24,6 +28,7 @@ import { loadUserSettings, saveUserSettings } from "@/features/settings/user-set
 export const DashboardPage = () => {
   const { showToast } = useToast();
   const schedules = useSchedules({ status: "Published" });
+  const timeSlots = useTimeSlots();
   const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
   const tomorrow =
     weekdays[(weekdays.findIndex((weekday) => weekday === today) + 1) % weekdays.length] ?? "Monday";
@@ -38,7 +43,10 @@ export const DashboardPage = () => {
       .slice(0, 3) ?? [];
   const currentClass = todaysSchedules[0];
   const nextClass = todaysSchedules[1] ?? currentClass;
-  const freePeriods = Math.max(0, 8 - todaysSchedules.length);
+  const freePeriodState = calculateFreePeriods(
+    timeSlots.data ?? [],
+    todaysSchedules,
+  );
   const overviewCards = [
     {
       title: "Current class",
@@ -56,7 +64,9 @@ export const DashboardPage = () => {
     },
     {
       title: "Free periods",
-      description: `${freePeriods} open ${freePeriods === 1 ? "period" : "periods"} today.`,
+      description: freePeriodState.configured
+        ? `${freePeriodState.freePeriods} open ${freePeriodState.freePeriods === 1 ? "period" : "periods"} today.`
+        : "No time slots configured yet.",
       icon: DoorOpen,
     },
   ];
@@ -136,6 +146,16 @@ export const DashboardPage = () => {
             </div>
             <CardTitle>{card.title}</CardTitle>
             <CardDescription>{card.description}</CardDescription>
+            {card.title === "Free periods" && !freePeriodState.configured ? (
+              <div className="space-y-3 pt-2">
+                <p className="text-sm text-muted-foreground">
+                  Create time slots to calculate free periods.
+                </p>
+                <Button asChild size="sm" variant="secondary">
+                  <Link to={appRoutes.timeSlots}>Create time slots</Link>
+                </Button>
+              </div>
+            ) : null}
           </CardHeader>
         </Card>
       ))}

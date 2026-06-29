@@ -44,7 +44,7 @@ export const primaryNavigation: NavigationItem[] = [
   {
     href: appRoutes.createSchool,
     icon: Building2,
-    label: "Create School",
+    label: "Create Institution",
     roles: ["PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {
@@ -152,7 +152,7 @@ const personalNavigationOrder = [
   "Subjects",
   "Time Slots",
   "Notifications",
-  "Create School",
+  "Create Institution",
   "Settings",
 ];
 

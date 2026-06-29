@@ -112,6 +112,13 @@ export const useAuditLogs = () =>
     queryKey: ["audit-logs"],
   });
 
+export const useTimeSlots = () =>
+  useQuery({
+    queryFn: listTimeSlotsRequest,
+    queryKey: ["schedule-resources", "timeslots"],
+    staleTime: 5 * 60_000,
+  });
+
 export const useScheduleResources = () => {
   const teachers = useQuery({
     queryFn: listTeachersRequest,
@@ -133,11 +140,7 @@ export const useScheduleResources = () => {
     queryKey: ["schedule-resources", "subjects"],
     staleTime: 5 * 60_000,
   });
-  const timeSlots = useQuery({
-    queryFn: listTimeSlotsRequest,
-    queryKey: ["schedule-resources", "timeslots"],
-    staleTime: 5 * 60_000,
-  });
+  const timeSlots = useTimeSlots();
 
   return {
     classes,

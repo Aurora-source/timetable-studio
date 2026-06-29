@@ -30,7 +30,7 @@ export const Header = () => {
         </div>
 
         <div className="min-w-0 flex-1 sm:hidden">
-          <p className="truncate text-sm font-semibold">School Scheduler</p>
+          <p className="truncate text-sm font-semibold">Timetable Studio</p>
         </div>
 
         <div className="ml-auto flex items-center gap-1">

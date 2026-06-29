@@ -55,16 +55,16 @@ export const CreateSchoolPage = () => {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-normal">Create School</h1>
+        <h1 className="text-2xl font-semibold tracking-normal">Create Institution</h1>
         <p className="text-sm leading-6 text-muted-foreground">
-          Set up a shared school workspace when your personal timetable is ready for collaboration.
+          Set up a shared institution workspace when your personal timetable is ready for collaboration.
         </p>
       </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>School details</CardTitle>
-          <CardDescription>You will become the school owner.</CardDescription>
+          <CardTitle>Institution details</CardTitle>
+          <CardDescription>You will become the institution owner.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -86,14 +86,14 @@ export const CreateSchoolPage = () => {
               },
               () => {
                 showToast({
-                  description: "Complete the required school details and try again.",
-                  title: "School details are incomplete",
+                  description: "Complete the required institution details and try again.",
+                  title: "Institution details are incomplete",
                   variant: "warning",
                 });
               },
             )}
           >
-            <Input placeholder="School name" {...form.register("name")} />
+            <Input placeholder="Institution name" {...form.register("name")} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input placeholder="Country" {...form.register("country")} />
               <Input placeholder="Timezone" {...form.register("timezone")} />
@@ -132,7 +132,7 @@ export const CreateSchoolPage = () => {
               </span>
             </label>
             <Button disabled={createSchool.isPending} type="submit">
-              {createSchool.isPending ? "Creating" : "Create school"}
+              {createSchool.isPending ? "Creating" : "Create institution"}
             </Button>
             {createSchool.error ? (
               <p className="text-sm text-red-500" role="alert">

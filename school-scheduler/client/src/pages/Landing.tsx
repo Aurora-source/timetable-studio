@@ -17,7 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 const features = [
   ["Personal timetable", "Start with your own schedule before inviting anyone."],
-  ["School collaboration", "Create a school workspace when your team is ready."],
+  ["Institution collaboration", "Create an institution workspace when your team is ready."],
   ["Real-time updates", "Approvals, notifications, and timetable changes sync live."],
   ["Browser reminders", "Class reminders are structured for Push API later."],
 ];
@@ -25,10 +25,10 @@ const features = [
 const teacherReasons = [
   "Free forever for individual teachers",
   "Works on mobile and desktop",
-  "Personal schedules stay separate from school workspaces",
+  "Personal schedules stay separate from institution workspaces",
 ];
 
-const schoolReasons = [
+const institutionReasons = [
   "Owners and admins review teacher requests",
   "Rooms, classes, subjects, and schedules are tenant-scoped",
   "Socket.IO updates keep teams aligned",
@@ -42,11 +42,11 @@ export const LandingPage = () => (
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface">
             <CalendarDays aria-hidden="true" size={18} />
           </span>
-          School Scheduler
+          Timetable Studio
         </Link>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
           <a href="#features">Features</a>
-          <a href="#schools">Schools</a>
+          <a href="#institutions">Institutions</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div className="flex items-center gap-2">
@@ -63,20 +63,20 @@ export const LandingPage = () => (
         <div className="space-y-7">
           <Badge>Free forever for individual teachers</Badge>
           <div className="space-y-4">
-            <h1 className="max-w-3xl text-balance text-4xl font-semibold tracking-normal sm:text-6xl">
-              The timetable app that grows from one teacher to a whole school.
+            <h1 className="max-w-3xl text-balance text-4xl font-semibold tracking-normal sm:text-5xl">
+              Timetables for teachers, classes, and institutions.
             </h1>
             <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-              Start with a personal timetable, get class reminders, then create a school
-              workspace when collaboration becomes useful.
+              Start with a personal timetable, then create an institution workspace when your
+              team is ready to collaborate.
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild>
-              <Link to={appRoutes.register}>Use Personal Timetable</Link>
+              <Link to={appRoutes.register}>Start free</Link>
             </Button>
             <Button asChild variant="secondary">
-              <Link to={appRoutes.register}>Create a School</Link>
+              <Link to={appRoutes.register}>Create institution</Link>
             </Button>
             <Button asChild variant="ghost">
               <Link to={appRoutes.login}>Sign In</Link>
@@ -125,11 +125,11 @@ export const LandingPage = () => (
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:px-6 lg:grid-cols-2" id="schools">
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-16 sm:px-6 lg:grid-cols-2" id="institutions">
         <Card>
           <CardHeader>
             <CardTitle>Why Teachers Love It</CardTitle>
-            <CardDescription>Useful before a school ever signs up.</CardDescription>
+            <CardDescription>Useful before an institution ever signs up.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {teacherReasons.map((reason) => (
@@ -142,11 +142,11 @@ export const LandingPage = () => (
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Why Schools Love It</CardTitle>
+            <CardTitle>Why Institutions Love It</CardTitle>
             <CardDescription>Collaboration without losing tenant isolation.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {schoolReasons.map((reason) => (
+            {institutionReasons.map((reason) => (
               <p className="flex items-center gap-2 text-sm" key={reason}>
                 <CheckCircle2 aria-hidden="true" size={16} />
                 {reason}
@@ -161,7 +161,7 @@ export const LandingPage = () => (
           {[
             ["1", "Create your personal timetable"],
             ["2", "Enable browser reminders"],
-            ["3", "Create a school and invite teachers"],
+            ["3", "Create an institution and invite teachers"],
           ].map(([step, title]) => (
             <Card key={step}>
               <CardHeader>
@@ -176,9 +176,9 @@ export const LandingPage = () => (
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" id="faq">
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Can I use it alone?", "Yes. Personal timetable mode does not require a school."],
+            ["Can I use it alone?", "Yes. Personal timetable mode does not require an institution."],
             ["Does it work on phones?", "Yes. The app is mobile-first and installable as a PWA."],
-            ["Can schools collaborate?", "Yes. Owners invite admins and teachers into scoped workspaces."],
+            ["Can institutions collaborate?", "Yes. Owners invite admins and teachers into scoped workspaces."],
           ].map(([question, answer]) => (
             <Card key={question}>
               <CardHeader>
@@ -193,7 +193,7 @@ export const LandingPage = () => (
 
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>School Scheduler</p>
+        <p>Timetable Studio</p>
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1"><Smartphone size={14} /> PWA ready</span>
           <span className="flex items-center gap-1"><Moon size={14} /> Dark mode</span>

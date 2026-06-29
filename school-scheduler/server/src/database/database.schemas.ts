@@ -97,7 +97,7 @@ export const schoolUpdateSchema = schoolCreateSchema.partial();
 
 export const invitationCreateSchema = z
   .object({
-    email: z.string().email(),
+    email: z.string().email().nullable().optional(),
     role: schoolMemberRoleSchema.exclude(["SchoolOwner"]),
   })
   .strict();

@@ -69,7 +69,7 @@ export const RegisterPage = () => {
     <div className="grid min-h-screen bg-background px-4 py-6 text-foreground">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between self-start">
         <Link className="text-sm font-semibold" to={appRoutes.landing}>
-          School Scheduler
+          Timetable Studio
         </Link>
         <ThemeToggle />
       </div>
@@ -82,7 +82,7 @@ export const RegisterPage = () => {
             </div>
             <CardTitle>Create your account</CardTitle>
             <CardDescription>
-              Start personally, then create or join a school when you are ready.
+              Start personally, then create or join an institution when you are ready.
             </CardDescription>
           </CardHeader>
           <CardContent>

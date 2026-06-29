@@ -14,7 +14,7 @@ import { useSchool } from "@/features/schools/school-context";
 
 const choices = [
   {
-    description: "Use School Scheduler like a private calendar. No admin, no approvals.",
+    description: "Use Timetable Studio like a private calendar. No admin, no approvals.",
     href: appRoutes.schedule,
     icon: CalendarDays,
     title: "Personal Timetable",
@@ -23,13 +23,13 @@ const choices = [
     description: "Create classes, rooms, subjects, periods, and invite your team.",
     href: appRoutes.createSchool,
     icon: Building2,
-    title: "Create a School",
+    title: "Create an Institution",
   },
   {
-    description: "Paste an invitation token from a school owner or admin.",
+    description: "Paste an invitation token or link from an institution owner or admin.",
     href: appRoutes.settings,
     icon: Link2,
-    title: "Join a School",
+    title: "Join an Institution",
   },
 ];
 
@@ -40,9 +40,9 @@ export const OnboardingPage = () => {
     <div className="mx-auto max-w-5xl space-y-8">
       <section className="space-y-3">
         <p className="text-sm font-medium text-muted-foreground">Welcome</p>
-        <h1 className="text-3xl font-semibold tracking-normal">How would you like to use School Scheduler?</h1>
+        <h1 className="text-3xl font-semibold tracking-normal">How would you like to use Timetable Studio?</h1>
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          You can start with a private timetable and add school workspaces later.
+          You can start with a private timetable and add institution workspaces later.
         </p>
       </section>
 
