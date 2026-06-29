@@ -66,6 +66,7 @@ export const appRoutes = {
   classes: "/classes",
   rooms: "/rooms",
   subjects: "/subjects",
+  timeSlots: "/time-slots",
   analytics: "/analytics",
   admin: "/admin",
   userManagement: "/user-management",

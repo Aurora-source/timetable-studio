@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   ClipboardCheck,
+  Clock3,
   DoorOpen,
   FileClock,
   History,
@@ -92,6 +93,12 @@ export const primaryNavigation: NavigationItem[] = [
     href: appRoutes.subjects,
     icon: BookOpen,
     label: "Subjects",
+    roles: ["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
+  },
+  {
+    href: appRoutes.timeSlots,
+    icon: Clock3,
+    label: "Time Slots",
     roles: ["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"],
   },
   {

@@ -376,8 +376,8 @@ export const useResourceMutations = () => {
     }),
     createTimeSlot: useMutation({
       mutationFn: createTimeSlotRequest,
-      onError: (error) => onError("Timeline entry not created", error),
-      onSuccess: () => onSuccess("Timeline entry created"),
+      onError: (error) => onError("Time slot not created", error),
+      onSuccess: () => onSuccess("Time slot created"),
     }),
     deleteClass: useMutation({
       mutationFn: deleteClassRequest,
@@ -396,8 +396,8 @@ export const useResourceMutations = () => {
     }),
     deleteTimeSlot: useMutation({
       mutationFn: deleteTimeSlotRequest,
-      onError: (error) => onError("Timeline entry not deleted", error),
-      onSuccess: () => onSuccess("Timeline entry deleted"),
+      onError: (error) => onError("Time slot not deleted", error),
+      onSuccess: () => onSuccess("Time slot deleted"),
     }),
     updateClass: useMutation({
       mutationFn: updateClassRequest,
@@ -416,8 +416,8 @@ export const useResourceMutations = () => {
     }),
     updateTimeSlot: useMutation({
       mutationFn: updateTimeSlotRequest,
-      onError: (error) => onError("Timeline entry not updated", error),
-      onSuccess: () => onSuccess("Timeline entry updated"),
+      onError: (error) => onError("Time slot not updated", error),
+      onSuccess: () => onSuccess("Time slot updated"),
     }),
   };
 };

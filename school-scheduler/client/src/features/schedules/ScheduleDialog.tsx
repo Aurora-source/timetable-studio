@@ -1,6 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { appRoutes } from "@school-scheduler/shared";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,7 @@ const emptyDefaults: ScheduleFormValues = {
 export const ScheduleDialog = ({
   canEdit,
   canChooseTeacher,
+  canManageTimeSlots,
   classes,
   conflicts,
   defaultValues,
@@ -67,6 +70,7 @@ export const ScheduleDialog = ({
 }: {
   canEdit: boolean;
   canChooseTeacher: boolean;
+  canManageTimeSlots: boolean;
   classes: ClassOption[];
   conflicts?: ScheduleConflict[];
   defaultValues?: Partial<ScheduleFormValues>;
@@ -102,7 +106,6 @@ export const ScheduleDialog = ({
     });
   }, [defaultValues, form, open, schedule]);
 
-  const activeTimeSlots = timeSlots.filter((timeSlot) => !timeSlot.isBreak);
   const fieldsDisabled = isSubmitting || !canEdit;
   const selectedTeacherId = form.watch("teacherId");
 
@@ -212,14 +215,36 @@ export const ScheduleDialog = ({
             <label className="text-sm font-medium" htmlFor="timeSlotId">
               Time slot
             </label>
-            <Select disabled={fieldsDisabled} id="timeSlotId" {...form.register("timeSlotId")}>
-              <option value="">Select time</option>
-              {activeTimeSlots.map((timeSlot) => (
+            <Select
+              disabled={fieldsDisabled || timeSlots.length === 0}
+              id="timeSlotId"
+              {...form.register("timeSlotId")}
+            >
+              <option value="">
+                {timeSlots.length === 0 ? "No time slots configured" : "Select time slot"}
+              </option>
+              {timeSlots.map((timeSlot) => (
                 <option key={timeSlot.id} value={timeSlot.id}>
-                  Period {timeSlot.periodNumber} · {formatTimeSlot(timeSlot)}
+                  {timeSlot.label} · {formatTimeSlot(timeSlot)}
                 </option>
               ))}
             </Select>
+            {timeSlots.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No time slots yet.{" "}
+                {canManageTimeSlots ? (
+                  <Link
+                    className="font-medium text-primary hover:underline"
+                    onClick={() => onOpenChange(false)}
+                    to={appRoutes.timeSlots}
+                  >
+                    Create one first.
+                  </Link>
+                ) : (
+                  "Ask a school administrator to create one first."
+                )}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -289,7 +314,7 @@ export const ScheduleDialog = ({
               {canEdit ? "Cancel" : "Close"}
             </Button>
             {canEdit ? (
-              <Button disabled={isSubmitting} type="submit">
+              <Button disabled={isSubmitting || timeSlots.length === 0} type="submit">
                 {isSubmitting ? "Saving" : (submitLabel ?? "Save schedule")}
               </Button>
             ) : null}

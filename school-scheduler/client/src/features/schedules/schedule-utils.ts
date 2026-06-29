@@ -58,7 +58,7 @@ const timeToMinutes = (time: string): number => {
 };
 
 export const formatTimeSlot = (timeSlot: TimeSlotOption): string =>
-  `${timeFromTimeSlot(timeSlot.startTime)}-${timeFromTimeSlot(timeSlot.endTime)}`;
+  `${timeFromTimeSlot(timeSlot.startTime)}–${timeFromTimeSlot(timeSlot.endTime)}`;
 
 export const findTimeSlotForTime = (
   timeSlots: TimeSlotOption[],

@@ -123,9 +123,10 @@ export const SchedulePage = () => {
   const classes = useMemo(() => resources.classes.data ?? [], [resources.classes.data]);
   const rooms = useMemo(() => resources.rooms.data ?? [], [resources.rooms.data]);
   const subjects = useMemo(() => resources.subjects.data ?? [], [resources.subjects.data]);
-  const timeSlots = useMemo(
-    () => (resources.timeSlots.data ?? []).filter((timeSlot) => !timeSlot.isBreak),
-    [resources.timeSlots.data],
+  const timeSlots = useMemo(() => resources.timeSlots.data ?? [], [resources.timeSlots.data]);
+  const schedulableTimeSlots = useMemo(
+    () => timeSlots.filter((timeSlot) => !timeSlot.isBreak),
+    [timeSlots],
   );
 
   useEffect(() => {
@@ -195,7 +196,7 @@ export const SchedulePage = () => {
     roomId: selectedRoomId || rooms[0]?.id,
     subjectId: selectedSubjectId || subjects[0]?.id,
     teacherId: canManageAll ? selectedTeacherId || teachers[0]?.id : ownTeacherId,
-    timeSlotId: timeSlots[0]?.id,
+    timeSlotId: schedulableTimeSlots[0]?.id,
     ...values,
   });
 
@@ -236,7 +237,7 @@ export const SchedulePage = () => {
 
   const handleCalendarDateClick = (dateClick: DateClickArg) => {
     const dayOfWeek = dayFromDate(dateClick.date);
-    const timeSlot = findTimeSlotForTime(timeSlots, timeFromDate(dateClick.date));
+    const timeSlot = findTimeSlotForTime(schedulableTimeSlots, timeFromDate(dateClick.date));
 
     openCreateDialog({
       dayOfWeek,
@@ -770,6 +771,7 @@ export const SchedulePage = () => {
             : getCanEditSchedule(selectedSchedule, user?.role, ownTeacherId)
         }
         canChooseTeacher={canManageAll}
+        canManageTimeSlots={!activeSchoolId || canManageAll}
         classes={classes}
         conflicts={conflicts}
         defaultValues={pendingDefaults}

@@ -84,6 +84,9 @@ const SystemSettingsPage = lazy(() =>
 const TeachersPage = lazy(() =>
   import("@/pages/Teachers").then((module) => ({ default: module.TeachersPage })),
 );
+const TimeSlotsPage = lazy(() =>
+  import("@/pages/TimeSlots").then((module) => ({ default: module.TimeSlotsPage })),
+);
 const UnauthorizedPage = lazy(() =>
   import("@/pages/Unauthorized").then((module) => ({ default: module.UnauthorizedPage })),
 );
@@ -209,6 +212,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleGuard allowedRoles={["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
             <SubjectsPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: childPath(appRoutes.timeSlots),
+        element: (
+          <RoleGuard allowedRoles={["PersonalTeacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin"]}>
+            <TimeSlotsPage />
           </RoleGuard>
         ),
       },
