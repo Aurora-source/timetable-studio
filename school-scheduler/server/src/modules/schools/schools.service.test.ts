@@ -90,6 +90,7 @@ describe("schoolsService", () => {
         }),
       }),
     );
+    expect(transaction.user.update).not.toHaveBeenCalled();
   });
 
   it("creates a personal notification for an existing invite recipient", async () => {

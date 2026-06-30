@@ -7,6 +7,7 @@ import { LoadingPage } from "@/pages/Loading";
 import { useAuth } from "./auth-context";
 import type { AuthRole } from "./auth-types";
 import { hasRole } from "./permissions";
+import { useSchool } from "@/features/schools/school-context";
 
 export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
   const auth = useAuth();
@@ -31,8 +32,20 @@ export const RoleGuard = ({
   children: ReactNode;
 }) => {
   const auth = useAuth();
+  const { activeSchoolId, activeWorkspaceRole, membershipsLoading } = useSchool();
+  const isPlatformGuard = allowedRoles.every((role) =>
+    ["PlatformAdmin", "SuperAdmin"].includes(role),
+  );
+  const role =
+    isPlatformGuard && hasRole(auth.user?.role, ["PlatformAdmin", "SuperAdmin"])
+      ? auth.user?.role
+      : activeWorkspaceRole;
 
-  if (!auth.user || !hasRole(auth.user.role, allowedRoles)) {
+  if (activeSchoolId && membershipsLoading) {
+    return <LoadingPage />;
+  }
+
+  if (!auth.user || !hasRole(role, allowedRoles)) {
     return <Navigate replace to={appRoutes.forbidden} />;
   }
 

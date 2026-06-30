@@ -159,11 +159,10 @@ const personalNavigationOrder = [
 export const getNavigationForWorkspace = ({
   activeSchoolId,
   membershipRole,
-  userRole,
 }: {
   activeSchoolId: string | null;
   membershipRole: AuthRole | null | undefined;
-  userRole: AuthRole | null | undefined;
+  userRole?: AuthRole | null | undefined;
 }): NavigationItem[] => {
   if (!activeSchoolId) {
     return personalNavigationOrder
@@ -171,7 +170,7 @@ export const getNavigationForWorkspace = ({
       .filter((item): item is NavigationItem => Boolean(item));
   }
 
-  return getNavigationForRole(membershipRole ?? userRole);
+  return getNavigationForRole(membershipRole);
 };
 
 export const getMobileNavigationForRole = (

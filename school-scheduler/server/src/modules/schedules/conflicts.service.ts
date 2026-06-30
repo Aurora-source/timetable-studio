@@ -126,10 +126,14 @@ export const conflictsService = {
         });
       }
 
-      if (schedule.roomId === input.roomId) {
+      if (
+        input.roomId &&
+        schedule.roomId === input.roomId &&
+        schedule.room
+      ) {
         conflicts.push({
           entity: {
-            id: schedule.roomId,
+            id: input.roomId,
             kind: "room",
             label: schedule.room.roomNumber,
           },

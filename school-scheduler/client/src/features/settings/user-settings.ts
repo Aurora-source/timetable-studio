@@ -7,6 +7,7 @@ export type ReminderPreferenceKey =
 
 export type UserSettings = {
   accentColor: string;
+  browserRemindersEnabled: boolean;
   defaultTimetableView: "teacher" | "class" | "room";
   language: "en";
   notificationPreferences: Record<ReminderPreferenceKey, boolean>;
@@ -25,6 +26,7 @@ export const accentColors = [
 
 export const defaultUserSettings: UserSettings = {
   accentColor: "#2563EB",
+  browserRemindersEnabled: false,
   defaultTimetableView: "teacher",
   language: "en",
   notificationPreferences: {
@@ -47,6 +49,8 @@ const isUserSettings = (value: unknown): value is UserSettings => {
 
   return (
     typeof settings.accentColor === "string" &&
+    (settings.browserRemindersEnabled === undefined ||
+      typeof settings.browserRemindersEnabled === "boolean") &&
     settings.language === "en" &&
     (settings.defaultTimetableView === "teacher" ||
       settings.defaultTimetableView === "class" ||

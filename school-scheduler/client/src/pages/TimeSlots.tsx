@@ -33,7 +33,6 @@ const initialForm = {
   isBreak: false,
   label: "",
   slotType: "Period",
-  sortOrder: "1",
   startTime: "",
 };
 
@@ -59,11 +58,28 @@ const calculateEndTime = (startTime: string, duration: string): string => {
   return `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
 };
 
+const formatOrdinal = (value: number): string => {
+  const remainder = value % 100;
+  const suffix =
+    remainder >= 11 && remainder <= 13
+      ? "th"
+      : value % 10 === 1
+        ? "st"
+        : value % 10 === 2
+          ? "nd"
+          : value % 10 === 3
+            ? "rd"
+            : "th";
+
+  return `${value}${suffix}`;
+};
+
 export const TimeSlotsPage = () => {
   const resources = useScheduleResources();
   const mutations = useResourceMutations();
   const timeSlots = resources.timeSlots.data ?? [];
   const [editingTimeSlot, setEditingTimeSlot] = useState<TimeSlotOption | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(initialForm);
   const isPending =
     mutations.createTimeSlot.isPending || mutations.updateTimeSlot.isPending;
@@ -73,6 +89,7 @@ export const TimeSlotsPage = () => {
   const resetForm = () => {
     setEditingTimeSlot(null);
     setForm(initialForm);
+    setIsFormOpen(false);
   };
 
   const startEditing = (timeSlot: TimeSlotOption) => {
@@ -80,12 +97,12 @@ export const TimeSlotsPage = () => {
     const savedEndTime = timeFromTimeSlot(timeSlot.endTime);
 
     setEditingTimeSlot(timeSlot);
+    setIsFormOpen(true);
     setForm({
       duration: String(timeToMinutes(savedEndTime) - timeToMinutes(startTime)),
       isBreak: timeSlot.isBreak,
       label: timeSlot.label,
       slotType: timeSlot.slotType,
-      sortOrder: String(timeSlot.sortOrder),
       startTime,
     });
   };
@@ -98,13 +115,34 @@ export const TimeSlotsPage = () => {
       editingTimeSlot?.periodNumber ??
       Math.max(0, ...timeSlots.map((timeSlot) => timeSlot.periodNumber)) + 1,
     slotType: form.slotType.trim(),
-    sortOrder: Number(form.sortOrder),
+    sortOrder:
+      editingTimeSlot?.sortOrder ??
+      Math.max(0, ...timeSlots.map((timeSlot) => timeSlot.sortOrder)) + 1,
     startTime: form.startTime,
   });
 
   return (
     <div className="space-y-4">
-      <form
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-normal">Time Slots</h1>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+            Periods, breaks, and custom timetable events for the active workspace.
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            resetForm();
+            setIsFormOpen(true);
+          }}
+          type="button"
+        >
+          Add time slot
+        </Button>
+      </section>
+
+      {isFormOpen ? (
+        <form
         className="space-y-4 rounded-xl border border-border bg-surface p-4"
         onSubmit={(event) => {
           event.preventDefault();
@@ -154,20 +192,6 @@ export const TimeSlotsPage = () => {
                 <option key={slotType} value={slotType} />
               ))}
             </datalist>
-          </div>
-          <div className="space-y-2 lg:col-span-2">
-            <label className="text-sm font-medium" htmlFor="time-slot-order">
-              Sort order
-            </label>
-            <Input
-              id="time-slot-order"
-              min={0}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, sortOrder: event.target.value }))
-              }
-              type="number"
-              value={form.sortOrder}
-            />
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="time-slot-start">
@@ -243,7 +267,8 @@ export const TimeSlotsPage = () => {
             Enter a positive duration that ends before midnight.
           </p>
         ) : null}
-      </form>
+        </form>
+      ) : null}
 
       <div className="flex justify-end">
         <Button
@@ -278,6 +303,7 @@ export const TimeSlotsPage = () => {
         description="Periods, breaks, and custom timetable events for the active workspace."
         emptyDescription="No time slots yet. Add the first timetable period above."
         icon={Clock3}
+        hidePageHeader
         isError={resources.timeSlots.isError}
         isLoading={resources.timeSlots.isLoading}
         items={timeSlots.map((timeSlot) => ({
@@ -315,7 +341,11 @@ export const TimeSlotsPage = () => {
           ),
           description: `${timeSlot.slotType} · ${formatTimeSlot(timeSlot)}`,
           id: timeSlot.id,
-          meta: `${timeSlot.isBreak ? "Non-teaching" : "Teaching"} · Order ${timeSlot.sortOrder}`,
+          meta: timeSlot.isBreak
+            ? timeSlot.slotType
+            : timeSlot.slotType.toLowerCase() === "period"
+              ? `${formatOrdinal(timeSlot.periodNumber)} period`
+              : timeSlot.slotType,
           title: timeSlot.label,
         }))}
         title="Time Slots"

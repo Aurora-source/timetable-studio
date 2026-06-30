@@ -37,4 +37,14 @@ describe("workspace navigation", () => {
     expect(labels).toContain("Teachers");
     expect(labels).toContain("Admin");
   });
+
+  it("does not fall back to the account role without an active membership", () => {
+    expect(
+      getNavigationForWorkspace({
+        activeSchoolId: "22222222-2222-4222-8222-222222222222",
+        membershipRole: null,
+        userRole: "SchoolOwner",
+      }),
+    ).toEqual([]);
+  });
 });

@@ -58,26 +58,25 @@ import { ApiClientError } from "@/lib/api";
 import {
   dayFromDate,
   findTimeSlotForTime,
+  formatClassLabel,
   formatTimeSlot,
   scheduleToEvent,
   scheduleToFormValues,
   timeFromDate,
   weekdays,
 } from "@/features/schedules/schedule-utils";
+import {
+  buildScheduleViewFilters,
+  getScheduleViewDescription,
+  getScheduleViewOptions,
+  type ScheduleViewMode,
+} from "@/features/schedules/schedule-view";
 import type {
   ScheduleEntry,
   ScheduleFilters,
   ScheduleFormValues,
   ScheduleConflict,
 } from "@/features/schedules/schedule-types";
-
-type ScheduleViewMode = "teacher" | "class" | "room";
-
-const viewOptions = [
-  { label: "Teacher", value: "teacher" },
-  { label: "Class", value: "class" },
-  { label: "Room", value: "room" },
-] satisfies Array<{ label: string; value: ScheduleViewMode }>;
 
 const getCanEditSchedule = (
   schedule: ScheduleEntry | null,
@@ -97,7 +96,7 @@ const getCanEditSchedule = (
 
 export const SchedulePage = () => {
   const { user } = useAuth();
-  const { activeSchoolId, schoolSettings } = useSchool();
+  const { activeSchoolId, activeWorkspaceRole, schoolSettings } = useSchool();
   const { showToast } = useToast();
   const resources = useScheduleResources();
   const createSchedule = useCreateSchedule();
@@ -122,10 +121,13 @@ export const SchedulePage = () => {
   const touchStartX = useRef<number | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const ownTeacherId = user?.teacher?.id;
-  const canManageAll = isAdminRole(user?.role);
+  const canManageAll = isAdminRole(activeWorkspaceRole);
+  const isPersonal = !activeSchoolId;
+  const viewOptions = getScheduleViewOptions(isPersonal);
+  const viewDescription = getScheduleViewDescription(viewMode, isPersonal);
   const requiresApproval =
     Boolean(activeSchoolId) &&
-    user?.role === "Teacher" &&
+    activeWorkspaceRole === "Teacher" &&
     ((schoolSettings.data?.requireApprovalForTeacherEdits ?? true) === true);
 
   const teachers = useMemo(() => resources.teachers.data ?? [], [resources.teachers.data]);
@@ -161,26 +163,23 @@ export const SchedulePage = () => {
     (viewMode === "class" && Boolean(selectedClassId)) ||
     (viewMode === "room" && Boolean(selectedRoomId));
 
-  const scheduleFilters = useMemo<ScheduleFilters>(() => {
-    const filters: ScheduleFilters = {
-      status: "Published",
-      ...(selectedSubjectId ? { subjectId: selectedSubjectId } : {}),
-    };
-
-    if (viewMode === "teacher" && selectedTeacherId) {
-      filters.teacherId = selectedTeacherId;
-    }
-
-    if (viewMode === "class" && selectedClassId) {
-      filters.classId = selectedClassId;
-    }
-
-    if (viewMode === "room" && selectedRoomId) {
-      filters.roomId = selectedRoomId;
-    }
-
-    return filters;
-  }, [selectedClassId, selectedRoomId, selectedSubjectId, selectedTeacherId, viewMode]);
+  const scheduleFilters = useMemo<ScheduleFilters>(
+    () =>
+      buildScheduleViewFilters({
+        selectedClassId,
+        selectedRoomId,
+        selectedSubjectId,
+        selectedTeacherId,
+        viewMode,
+      }),
+    [
+      selectedClassId,
+      selectedRoomId,
+      selectedSubjectId,
+      selectedTeacherId,
+      viewMode,
+    ],
+  );
   const schedules = useSchedules(scheduleFilters, activeResourceSelected);
   const calendarEvents = useMemo(
     () => (schedules.data ?? []).map((schedule) => scheduleToEvent(schedule)),
@@ -202,7 +201,7 @@ export const SchedulePage = () => {
   const createDefaults = (values: Partial<ScheduleFormValues> = {}): Partial<ScheduleFormValues> => ({
     classId: selectedClassId || classes[0]?.id,
     dayOfWeek: selectedDay,
-    roomId: selectedRoomId || rooms[0]?.id,
+    roomId: viewMode === "room" ? selectedRoomId : "",
     subjectId: selectedSubjectId || subjects[0]?.id,
     teacherId: canManageAll ? selectedTeacherId || teachers[0]?.id : ownTeacherId,
     timeSlotId: schedulableTimeSlots[0]?.id,
@@ -406,7 +405,7 @@ export const SchedulePage = () => {
     const schedulesToDelete = visibleSchedules.filter(
       (schedule) =>
         (scope === "week" || schedule.dayOfWeek === selectedDay) &&
-        getCanEditSchedule(schedule, user?.role, ownTeacherId),
+        getCanEditSchedule(schedule, activeWorkspaceRole ?? undefined, ownTeacherId),
     );
 
     if (schedulesToDelete.length === 0) {
@@ -535,7 +534,11 @@ export const SchedulePage = () => {
                 <CardDescription>Weekly timetable editor</CardDescription>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                View timetable by
+              </p>
+              <div className="inline-flex rounded-xl border border-border bg-surface p-1">
               {viewOptions.map((option) => (
                 <Button
                   className="min-w-20"
@@ -548,12 +551,15 @@ export const SchedulePage = () => {
                   {option.label}
                 </Button>
               ))}
+              </div>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-4">
-            <Select
+          <p className="text-sm text-muted-foreground">{viewDescription}</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {viewMode === "teacher" && !isPersonal ? (
+              <Select
               aria-label="Teacher filter"
               disabled={!canManageAll || resources.isLoading}
               onChange={(event) => setSelectedTeacherId(event.target.value)}
@@ -565,8 +571,10 @@ export const SchedulePage = () => {
                   {teacher.fullName}
                 </option>
               ))}
-            </Select>
-            <Select
+              </Select>
+            ) : null}
+            {viewMode === "class" ? (
+              <Select
               aria-label="Class filter"
               disabled={resources.isLoading}
               onChange={(event) => setSelectedClassId(event.target.value)}
@@ -575,11 +583,13 @@ export const SchedulePage = () => {
               <option value="">No class selected</option>
               {classes.map((schoolClass) => (
                 <option key={schoolClass.id} value={schoolClass.id}>
-                  {schoolClass.name}
+                  {formatClassLabel(schoolClass)}
                 </option>
               ))}
-            </Select>
-            <Select
+              </Select>
+            ) : null}
+            {viewMode === "room" ? (
+              <Select
               aria-label="Room filter"
               disabled={resources.isLoading}
               onChange={(event) => setSelectedRoomId(event.target.value)}
@@ -591,7 +601,8 @@ export const SchedulePage = () => {
                   {room.roomNumber}
                 </option>
               ))}
-            </Select>
+              </Select>
+            ) : null}
             <Select
               aria-label="Subject filter"
               disabled={resources.isLoading}
@@ -674,6 +685,11 @@ export const SchedulePage = () => {
             <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
               Schedule resources could not be loaded.
             </div>
+          ) : viewMode === "room" && rooms.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
+              No rooms are configured. Rooms are optional; use My timetable or
+              Class view instead.
+            </div>
           ) : !activeResourceSelected ? (
             <div className="rounded-xl border border-dashed border-border bg-background p-8 text-center text-sm text-muted-foreground">
               Select a {viewMode} to view the timetable.
@@ -688,20 +704,26 @@ export const SchedulePage = () => {
                     dayHeaderFormat={{ weekday: "short" }}
                     editable={false}
                     eventClick={handleCalendarEventClick}
-                    eventContent={(eventInfo) => (
-                      <div className="min-w-0 p-1">
-                        <p className="truncate text-xs font-semibold">{eventInfo.event.title}</p>
-                        <p className="truncate text-[11px] opacity-85">
-                          {
-                            (
-                              eventInfo.event.extendedProps as {
-                                schedule?: ScheduleEntry;
-                              }
-                            ).schedule?.room.roomNumber
-                          }
-                        </p>
-                      </div>
-                    )}
+                    eventContent={(eventInfo) => {
+                      const eventSchedule = (
+                        eventInfo.event.extendedProps as {
+                          schedule?: ScheduleEntry;
+                        }
+                      ).schedule;
+
+                      return (
+                        <div className="min-w-0 p-1">
+                          <p className="truncate text-xs font-semibold">
+                            {eventInfo.event.title}
+                          </p>
+                          {eventSchedule?.room ? (
+                            <p className="truncate text-[11px] opacity-85">
+                              {eventSchedule.room.roomNumber}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    }}
                     events={calendarEvents}
                     firstDay={1}
                     headerToolbar={false}
@@ -774,7 +796,8 @@ export const SchedulePage = () => {
                           <div>
                             <p className="text-sm font-semibold">{schedule.subject.name}</p>
                             <p className="mt-1 text-sm text-muted-foreground">
-                              {schedule.teacher.fullName} · {schedule.class.name}
+                              {schedule.teacher.fullName} ·{" "}
+                              {formatClassLabel(schedule.class)}
                             </p>
                           </div>
                           <span className="rounded-full border border-border bg-surface px-2 py-1 text-xs text-muted-foreground">
@@ -795,7 +818,11 @@ export const SchedulePage = () => {
         canEdit={
           dialogMode === "create"
             ? canCreate
-            : getCanEditSchedule(selectedSchedule, user?.role, ownTeacherId)
+            : getCanEditSchedule(
+                selectedSchedule,
+                activeWorkspaceRole ?? undefined,
+                ownTeacherId,
+              )
         }
         canChooseTeacher={canManageAll}
         canManageTimeSlots={!activeSchoolId || canManageAll}

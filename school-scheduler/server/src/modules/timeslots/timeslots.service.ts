@@ -87,7 +87,7 @@ export const timeSlotsService = {
     const prisma = await getPrisma();
 
     return prisma.timeSlot.findMany({
-      orderBy: [{ sortOrder: "asc" }, { startTime: "asc" }],
+      orderBy: [{ startTime: "asc" }, { sortOrder: "asc" }],
       skip: offset,
       take: limit,
       where: createWorkspaceWhere(scope),
@@ -216,11 +216,41 @@ export const timeSlotsService = {
       userId: actorId,
     });
 
-    await prisma.timeSlot.delete({
+    const scheduleCount = await prisma.schedule.count({
       where: {
-        id: timeSlotId,
+        timeSlotId,
       },
     });
+
+    if (scheduleCount > 0) {
+      throw new ApiError(
+        409,
+        "TIMESLOT_IN_USE",
+        "This time slot is used by schedules. Remove or move those schedules before deleting it.",
+        { scheduleCount },
+      );
+    }
+
+    try {
+      await prisma.timeSlot.delete({
+        where: {
+          id: timeSlotId,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003"
+      ) {
+        throw new ApiError(
+          409,
+          "TIMESLOT_IN_USE",
+          "This time slot is used by schedules. Remove or move those schedules before deleting it.",
+        );
+      }
+
+      throw error;
+    }
 
     return { success: true as const };
   },

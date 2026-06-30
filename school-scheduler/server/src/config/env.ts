@@ -26,6 +26,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().url().optional(),
+  GOOGLE_FRONTEND_REDIRECT_URL: z.string().url().optional(),
 });
 
 const parsedEnv = envSchema.parse(process.env);

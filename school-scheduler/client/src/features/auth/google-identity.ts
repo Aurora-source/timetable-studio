@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
-
 type GoogleCredentialResponse = {
   credential?: string;
 };
 
-type GooglePromptNotification = {
-  isDismissedMoment?: () => boolean;
-  isNotDisplayed?: () => boolean;
-  isSkippedMoment?: () => boolean;
+type GoogleButtonOptions = {
+  shape?: "rectangular";
+  size?: "large";
+  text?: "continue_with";
+  theme?: "outline";
+  type?: "standard";
+  width?: number;
 };
 
-type GoogleIdentityApi = {
+export type GoogleIdentityApi = {
   accounts: {
     id: {
       initialize: (options: {
         callback: (response: GoogleCredentialResponse) => void;
         client_id: string;
       }) => void;
-      prompt: (callback?: (notification: GooglePromptNotification) => void) => void;
+      renderButton: (parent: HTMLElement, options: GoogleButtonOptions) => void;
     };
   };
 };
@@ -28,84 +29,113 @@ declare global {
   }
 }
 
+const googleScriptId = "google-identity-services";
 const googleScriptUrl = "https://accounts.google.com/gsi/client";
+const credentialListeners = new Set<(credential: string) => void>();
 
-export const useGoogleIdentity = ({
-  clientId,
-  onCredential,
-}: {
-  clientId: string | undefined;
-  onCredential: (credential: string) => void;
-}) => {
-  const [isReady, setIsReady] = useState(false);
+let googleScriptPromise: Promise<GoogleIdentityApi> | null = null;
+let initializedClientId: string | null = null;
 
-  useEffect(() => {
-    if (!clientId) {
-      setIsReady(false);
-      return undefined;
-    }
+const getGoogleApi = (): GoogleIdentityApi => {
+  if (!window.google) {
+    throw new Error("Google Identity Services did not load.");
+  }
 
-    const initializeGoogle = () => {
-      window.google?.accounts.id.initialize({
-        callback: (response) => {
-          if (response.credential) {
-            onCredential(response.credential);
-          }
-        },
-        client_id: clientId,
-      });
-      setIsReady(Boolean(window.google));
+  return window.google;
+};
+
+const loadGoogleScript = (): Promise<GoogleIdentityApi> => {
+  if (window.google) {
+    return Promise.resolve(window.google);
+  }
+
+  if (googleScriptPromise) {
+    return googleScriptPromise;
+  }
+
+  googleScriptPromise = new Promise<GoogleIdentityApi>((resolve, reject) => {
+    const existingScript = document.getElementById(
+      googleScriptId,
+    ) as HTMLScriptElement | null;
+    const script = existingScript ?? document.createElement("script");
+
+    const handleLoad = (): void => {
+      try {
+        resolve(getGoogleApi());
+      } catch (error) {
+        reject(error);
+      }
+    };
+    const handleError = (): void => {
+      googleScriptPromise = null;
+      reject(new Error("Google Identity Services could not be loaded."));
     };
 
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      `script[src="${googleScriptUrl}"]`,
-    );
+    script.addEventListener("load", handleLoad, { once: true });
+    script.addEventListener("error", handleError, { once: true });
 
-    if (existingScript) {
-      if (window.google) {
-        initializeGoogle();
-      } else {
-        existingScript.addEventListener("load", initializeGoogle, { once: true });
-      }
-
-      return () => {
-        existingScript.removeEventListener("load", initializeGoogle);
-      };
+    if (!existingScript) {
+      script.async = true;
+      script.defer = true;
+      script.id = googleScriptId;
+      script.src = googleScriptUrl;
+      document.head.appendChild(script);
     }
+  });
 
-    const script = document.createElement("script");
-    script.async = true;
-    script.defer = true;
-    script.src = googleScriptUrl;
-    script.addEventListener("load", initializeGoogle, { once: true });
-    document.head.appendChild(script);
+  return googleScriptPromise;
+};
 
-    return () => {
-      script.removeEventListener("load", initializeGoogle);
-    };
-  }, [clientId, onCredential]);
+export const initializeGoogleIdentity = async (
+  clientId: string,
+): Promise<GoogleIdentityApi> => {
+  const google = await loadGoogleScript();
 
-  const prompt = (onUnavailable: () => void): void => {
-    if (!clientId || !window.google) {
-      onUnavailable();
-      return;
-    }
+  if (initializedClientId && initializedClientId !== clientId) {
+    throw new Error("Google Identity Services was initialized with another client ID.");
+  }
 
-    window.google.accounts.id.prompt((notification) => {
-      const unavailable =
-        notification.isNotDisplayed?.() ||
-        notification.isSkippedMoment?.() ||
-        notification.isDismissedMoment?.();
+  if (!initializedClientId) {
+    google.accounts.id.initialize({
+      callback: (response) => {
+        if (!response.credential) {
+          return;
+        }
 
-      if (unavailable) {
-        onUnavailable();
-      }
+        credentialListeners.forEach((listener) => {
+          listener(response.credential as string);
+        });
+      },
+      client_id: clientId,
     });
-  };
+    initializedClientId = clientId;
+  }
 
-  return {
-    isConfigured: Boolean(clientId),
-    isReady,
-    prompt,
+  return google;
+};
+
+export const subscribeToGoogleCredential = (
+  listener: (credential: string) => void,
+): (() => void) => {
+  credentialListeners.add(listener);
+
+  return () => {
+    credentialListeners.delete(listener);
   };
+};
+
+export const getGoogleClientDebugText = (
+  clientId: string,
+  origin: string,
+): string => {
+  const prefix = clientId.slice(0, 8);
+  const suffix = clientId.slice(-12);
+
+  return `Origin: ${origin}. Client ID: ${prefix}...${suffix}. Check Authorized JavaScript origins in Google Cloud.`;
+};
+
+export const resetGoogleIdentityForTests = (): void => {
+  credentialListeners.clear();
+  googleScriptPromise = null;
+  initializedClientId = null;
 };

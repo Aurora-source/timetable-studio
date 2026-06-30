@@ -90,10 +90,14 @@ The backend verifies:
 - Google token signature
 - Configured audience from `GOOGLE_CLIENT_ID`
 - Verified Google email
-- Existing `User.googleId`
 - Active user status
 
-Google login never creates users. If the Google account is not already linked to an active user, the API returns `403 GOOGLE_ACCOUNT_NOT_ALLOWED`.
+For a verified Google identity, the API:
+
+- signs in the matching `User.googleId`
+- links `googleId` when the verified email matches an existing account
+- creates a `PersonalTeacher` user and personal teacher profile when no account exists
+- rejects inactive users and conflicting Google account links
 
 ```mermaid
 sequenceDiagram
@@ -104,14 +108,31 @@ sequenceDiagram
 
   Client->>API: POST /api/auth/google
   API->>Google: Verify ID token
-  API->>DB: Find active user by googleId
-  alt User exists
+  API->>DB: Find user by googleId or verified email
+  alt User exists or can be linked
     API->>DB: Store hashed refresh token
     API-->>Client: Access token + refresh token + user
-  else User missing
-    API-->>Client: 403 GOOGLE_ACCOUNT_NOT_ALLOWED
+  else New verified user
+    API->>DB: Create personal user and teacher profile
+    API->>DB: Store hashed refresh token
+    API-->>Client: Access token + refresh token + user
   end
 ```
+
+The frontend loads Google Identity Services once and initializes it once for the
+entire application. Login and registration render the standard Google button;
+One Tap and automatic `prompt()` calls are disabled.
+
+If GIS cannot render, the redirect fallback uses this lifecycle:
+
+1. `GET /api/auth/google/start` redirects to Google with a CSRF state cookie.
+2. Google returns to `GET /api/auth/google/callback`.
+3. The API verifies the authorization response and redirects the browser to
+   `/auth/google/callback?code=<one-time-code>`.
+4. The frontend exchanges that code at `POST /api/auth/google/exchange`.
+5. The code is deleted on first use and the API returns the normal session.
+
+Access and refresh tokens are never placed in redirect URLs.
 
 ## Authorization Middleware
 
@@ -198,6 +219,22 @@ VITE_GOOGLE_CLIENT_ID=
 ```
 
 `VITE_GOOGLE_CLIENT_ID` is optional in development. When it is empty, the Google button remains visible but reports that Google sign-in is not configured.
+
+The server redirect fallback also requires:
+
+```bash
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback
+GOOGLE_FRONTEND_REDIRECT_URL=http://localhost:5173/auth/google/callback
+```
+
+Google Cloud **Authorized JavaScript origins** are host-only, for example
+`http://localhost:5173` and `https://schedule.rikon-karmakar.quest`. Do not add
+`/login` or `/register`. Add `GOOGLE_CALLBACK_URL` separately under Google
+Cloud **Authorized redirect URIs**. In production,
+`GOOGLE_FRONTEND_REDIRECT_URL` should be
+`https://schedule.rikon-karmakar.quest/auth/google/callback`.
 
 ## Development Seed Password
 

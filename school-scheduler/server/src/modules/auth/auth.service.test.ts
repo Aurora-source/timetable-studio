@@ -1,5 +1,5 @@
 import { UserRole } from "@prisma/client";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "../../config/prisma.js";
 import type { ApiError } from "../../utils/api-error.js";
@@ -9,6 +9,7 @@ import {
   createTestUser,
   type AuthTestDatabase,
 } from "./auth.test-helpers.js";
+import { resetGoogleAuthCodesForTests } from "./google-auth-code.service.js";
 import { verifyGoogleIdToken } from "./google-oauth.service.js";
 import { hashRefreshToken } from "./token.service.js";
 
@@ -22,6 +23,11 @@ vi.mock("./google-oauth.service.js", () => ({
 
 const mockedGetPrisma = vi.mocked(getPrisma);
 const mockedVerifyGoogleIdToken = vi.mocked(verifyGoogleIdToken);
+
+beforeEach(() => {
+  resetGoogleAuthCodesForTests();
+  mockedVerifyGoogleIdToken.mockReset();
+});
 
 const setupAuthTest = async (): Promise<AuthTestDatabase> => {
   const user = await createTestUser({
@@ -137,7 +143,7 @@ describe("authService", () => {
     expect(session.refreshToken).toEqual(expect.any(String));
   });
 
-  it("rejects Google accounts that do not exist", async () => {
+  it("creates a personal account for a new verified Google email", async () => {
     const database: AuthTestDatabase = {
       refreshTokens: [],
       users: [],
@@ -152,11 +158,66 @@ describe("authService", () => {
       name: "Unknown Teacher",
     });
 
+    const session = await authService.loginWithGoogle({
+      idToken: "google-id-token",
+    });
+
+    expect(session.user.email).toBe("unknown@school.test");
+    expect(database.users).toHaveLength(1);
+    expect(database.users[0]?.googleId).toBe("unknown-google-user");
+    expect(database.users[0]?.teacher?.fullName).toBe("Unknown Teacher");
+  });
+
+  it("links an existing email account to its verified Google identity", async () => {
+    const existingUser = await createTestUser({
+      email: "link.me@school.test",
+      googleId: null,
+    });
+    const database: AuthTestDatabase = {
+      refreshTokens: [],
+      users: [existingUser],
+    };
+
+    mockedGetPrisma.mockResolvedValue(
+      createAuthTestPrisma(database) as unknown as Awaited<ReturnType<typeof getPrisma>>,
+    );
+    mockedVerifyGoogleIdToken.mockResolvedValue({
+      email: existingUser.email,
+      googleId: "new-google-id",
+      name: "Linked Teacher",
+    });
+
+    const session = await authService.loginWithGoogle({
+      idToken: "google-id-token",
+    });
+
+    expect(session.user.id).toBe(existingUser.id);
+    expect(database.users[0]?.googleId).toBe("new-google-id");
+  });
+
+  it("exchanges a redirect code once and rejects reuse", async () => {
+    const database: AuthTestDatabase = {
+      refreshTokens: [],
+      users: [],
+    };
+
+    mockedGetPrisma.mockResolvedValue(
+      createAuthTestPrisma(database) as unknown as Awaited<ReturnType<typeof getPrisma>>,
+    );
+
+    const code = await authService.createGoogleRedirectCode({
+      email: "redirect@school.test",
+      googleId: "redirect-google-id",
+      name: "Redirect Teacher",
+    });
+    const session = await authService.exchangeGoogleRedirectCode({ code });
+
+    expect(session.user.email).toBe("redirect@school.test");
     await expect(
-      authService.loginWithGoogle({ idToken: "google-id-token" }),
+      authService.exchangeGoogleRedirectCode({ code }),
     ).rejects.toMatchObject({
-      code: "GOOGLE_ACCOUNT_NOT_ALLOWED",
-      statusCode: 403,
+      code: "GOOGLE_AUTH_CODE_INVALID",
+      statusCode: 401,
     } satisfies Partial<ApiError>);
   });
 });

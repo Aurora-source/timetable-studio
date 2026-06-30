@@ -259,6 +259,7 @@ export const schedulesService = {
     return prisma.schedule.create({
       data: {
         ...input,
+        roomId: input.roomId ?? null,
         schoolId: scope.schoolId,
       },
       include: schedulePublicInclude,
@@ -279,7 +280,6 @@ export const schedulesService = {
       input.teacherId &&
       input.classId &&
       input.subjectId &&
-      input.roomId &&
       input.timeSlotId &&
       input.dayOfWeek
     ) {

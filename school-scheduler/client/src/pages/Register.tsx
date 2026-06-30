@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { appRoutes } from "@school-scheduler/shared";
-import { Chrome, GraduationCap, Mail } from "lucide-react";
+import { GraduationCap, Mail } from "lucide-react";
 import { useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router";
@@ -17,10 +17,9 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
+import { GoogleAuthButton } from "@/features/auth/google-auth-button";
 import { useGoogleRegister, useRegister } from "@/features/auth/auth-hooks";
-import { useGoogleIdentity } from "@/features/auth/google-identity";
 
 const registerSchema = z.object({
   email: z.string().email("Enter a valid email address."),
@@ -35,7 +34,6 @@ export const RegisterPage = () => {
   const auth = useAuth();
   const register = useRegister();
   const googleRegister = useGoogleRegister();
-  const { showToast } = useToast();
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -45,7 +43,6 @@ export const RegisterPage = () => {
       rememberMe: true,
     },
   });
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   const handleGoogleCredential = useCallback(
     (idToken: string) => {
       googleRegister.mutate({
@@ -55,10 +52,6 @@ export const RegisterPage = () => {
     },
     [form, googleRegister],
   );
-  const googleIdentity = useGoogleIdentity({
-    clientId: googleClientId,
-    onCredential: handleGoogleCredential,
-  });
   const isSubmitting = register.isPending || googleRegister.isPending;
 
   if (auth.isAuthenticated) {
@@ -138,26 +131,12 @@ export const RegisterPage = () => {
               <div className="h-px flex-1 bg-border" />
             </div>
 
-            <Button
-              className="w-full"
-              disabled={googleRegister.isPending || (googleIdentity.isConfigured && !googleIdentity.isReady)}
-              onClick={() => {
-                googleIdentity.prompt(() => {
-                  showToast({
-                    description: googleIdentity.isConfigured
-                      ? "Google registration is unavailable right now."
-                      : "Set VITE_GOOGLE_CLIENT_ID to enable Google registration.",
-                    title: "Google unavailable",
-                    variant: "warning",
-                  });
-                });
-              }}
-              type="button"
-              variant="secondary"
-            >
-              <Chrome aria-hidden="true" size={17} />
-              {googleRegister.isPending ? "Creating account" : "Continue with Google"}
-            </Button>
+            <GoogleAuthButton
+              intent="register"
+              isPending={googleRegister.isPending}
+              onCredential={handleGoogleCredential}
+              rememberMe={form.watch("rememberMe")}
+            />
 
             <p className="mt-6 text-center text-sm text-muted-foreground">
               Already have an account?{" "}

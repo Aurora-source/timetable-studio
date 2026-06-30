@@ -4,8 +4,16 @@ import { UserRole } from "@prisma/client";
 import { createId } from "../../utils/id.js";
 import { hashPassword } from "./password.service.js";
 
+type TestTeacherRecord = {
+  color: string | null;
+  department: string;
+  employeeCode: string;
+  fullName: string;
+  id: string;
+};
+
 export type TestUserRecord = User & {
-  teacher: null;
+  teacher: TestTeacherRecord | null;
 };
 
 export type TestRefreshTokenRecord = RefreshToken & {
@@ -35,9 +43,36 @@ type TestPrismaClient = {
     }) => Promise<{ count: number }>;
   };
   user: {
+    create: (input: {
+      data: {
+        email: string;
+        googleId?: string | null;
+        passwordHash?: string | null;
+        role?: UserRole;
+        teacher?: {
+          create: {
+            color?: string | null;
+            department: string;
+            employeeCode: string;
+            fullName: string;
+          };
+        };
+      };
+    }) => Promise<TestUserRecord>;
+    findFirst: (input: {
+      where: {
+        OR: Array<{ email?: string; googleId?: string }>;
+      };
+    }) => Promise<TestUserRecord | null>;
     findUnique: (input: {
       where: Prisma.UserWhereUniqueInput;
     }) => Promise<TestUserRecord | null>;
+    update: (input: {
+      data: {
+        googleId?: string;
+      };
+      where: Prisma.UserWhereUniqueInput;
+    }) => Promise<TestUserRecord>;
   };
   $transaction: <TResult>(
     callback: (transaction: TestPrismaClient) => Promise<TResult>,
@@ -184,8 +219,56 @@ export const createAuthTestPrisma = (database: AuthTestDatabase): TestPrismaClie
       },
     },
     user: {
+      create: async ({ data }) => {
+        const teacher = data.teacher?.create;
+        const user: TestUserRecord = {
+          createdAt: now(),
+          email: data.email,
+          googleId: data.googleId ?? null,
+          id: createId(),
+          isActive: true,
+          passwordHash: data.passwordHash ?? null,
+          role: data.role ?? UserRole.Teacher,
+          teacher: teacher
+            ? {
+                color: teacher.color ?? null,
+                department: teacher.department,
+                employeeCode: teacher.employeeCode,
+                fullName: teacher.fullName,
+                id: createId(),
+              }
+            : null,
+          updatedAt: now(),
+        };
+
+        database.users.push(user);
+        return user;
+      },
+      findFirst: async ({ where }) =>
+        database.users.find((user) =>
+          where.OR.some(
+            (condition) =>
+              (condition.email !== undefined && condition.email === user.email) ||
+              (condition.googleId !== undefined &&
+                condition.googleId === user.googleId),
+          ),
+        ) ?? null,
       findUnique: async ({ where }: { where: Prisma.UserWhereUniqueInput }) =>
         selectUser(findUserByWhere(where)),
+      update: async ({ data, where }) => {
+        const user = findUserByWhere(where);
+
+        if (!user) {
+          throw new Error("Test user was not found.");
+        }
+
+        if (data.googleId !== undefined) {
+          user.googleId = data.googleId;
+        }
+        user.updatedAt = now();
+
+        return user;
+      },
     },
     $transaction: async <TResult>(
       callback: (transaction: typeof client) => Promise<TResult>,

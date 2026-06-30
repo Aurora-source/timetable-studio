@@ -34,7 +34,14 @@ const baseInput: TimeSlotCreateInput = {
   startTime: new Date("1970-01-01T08:30:00.000Z"),
 };
 
-const createTestPrisma = (timeSlots: TimeSlot[]) => ({
+const createTestPrisma = (
+  timeSlots: TimeSlot[],
+  usedTimeSlotIds = new Set<string>(),
+) => ({
+  schedule: {
+    count: async ({ where }: { where: { timeSlotId: string } }) =>
+      usedTimeSlotIds.has(where.timeSlotId) ? 1 : 0,
+  },
   schoolMembership: {
     findUnique: async ({
       where,
@@ -77,14 +84,33 @@ const createTestPrisma = (timeSlots: TimeSlot[]) => ({
           ) ??
             true),
       ) ?? null,
+    findUnique: async ({ where }: { where: { id: string } }) =>
+      timeSlots.find((timeSlot) => timeSlot.id === where.id) ?? null,
+    delete: async ({ where }: { where: { id: string } }) => {
+      const index = timeSlots.findIndex((timeSlot) => timeSlot.id === where.id);
+
+      if (index < 0) {
+        throw new Error("Time slot was not found.");
+      }
+
+      const [deleted] = timeSlots.splice(index, 1);
+
+      if (!deleted) {
+        throw new Error("Time slot delete failed.");
+      }
+
+      return deleted;
+    },
   },
 });
 
-const setup = () => {
+const setup = (usedTimeSlotIds = new Set<string>()) => {
   const timeSlots: TimeSlot[] = [];
 
   mockedGetPrisma.mockResolvedValue(
-    createTestPrisma(timeSlots) as unknown as Awaited<ReturnType<typeof getPrisma>>,
+    createTestPrisma(timeSlots, usedTimeSlotIds) as unknown as Awaited<
+      ReturnType<typeof getPrisma>
+    >,
   );
 
   return timeSlots;
@@ -164,5 +190,38 @@ describe("timeSlotsService", () => {
       message: "Time slot period already exists in this workspace.",
       statusCode: 409,
     } satisfies Partial<ApiError>);
+  });
+
+  it("returns 409 when deleting a time slot used by schedules", async () => {
+    const usedTimeSlotIds = new Set<string>();
+    setup(usedTimeSlotIds);
+    const timeSlot = await createTimeSlot({ ownerId, schoolId: null });
+
+    usedTimeSlotIds.add(timeSlot.id);
+
+    await expect(
+      timeSlotsService.deleteTimeSlot({
+        actorId: ownerId,
+        scope: { ownerId, schoolId: null },
+        timeSlotId: timeSlot.id,
+      }),
+    ).rejects.toMatchObject({
+      code: "TIMESLOT_IN_USE",
+      statusCode: 409,
+    } satisfies Partial<ApiError>);
+  });
+
+  it("deletes an unused time slot", async () => {
+    const timeSlots = setup();
+    const timeSlot = await createTimeSlot({ ownerId, schoolId: null });
+
+    await expect(
+      timeSlotsService.deleteTimeSlot({
+        actorId: ownerId,
+        scope: { ownerId, schoolId: null },
+        timeSlotId: timeSlot.id,
+      }),
+    ).resolves.toEqual({ success: true });
+    expect(timeSlots).toHaveLength(0);
   });
 });

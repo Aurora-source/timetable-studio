@@ -44,12 +44,41 @@ export const registerRequest = ({
 export const googleRegisterRequest = ({
   idToken,
 }: GoogleLoginCredentials): Promise<AuthSessionResponse> =>
-  apiRequest<AuthSessionResponse>("/api/auth/register/google", {
+  apiRequest<AuthSessionResponse>("/api/auth/google", {
     auth: false,
     body: JSON.stringify({ idToken }),
     method: "POST",
     skipUnauthorizedHandler: true,
   });
+
+const googleExchangeRequests = new Map<string, Promise<AuthSessionResponse>>();
+
+export const googleExchangeRequest = (
+  code: string,
+): Promise<AuthSessionResponse> => {
+  const existingRequest = googleExchangeRequests.get(code);
+
+  if (existingRequest) {
+    return existingRequest;
+  }
+
+  const request = apiRequest<AuthSessionResponse>("/api/auth/google/exchange", {
+    auth: false,
+    body: JSON.stringify({ code }),
+    method: "POST",
+    skipUnauthorizedHandler: true,
+  });
+
+  googleExchangeRequests.set(code, request);
+  const removeRequest = (): void => {
+    window.setTimeout(() => {
+      googleExchangeRequests.delete(code);
+    }, 5_000);
+  };
+  void request.then(removeRequest, removeRequest);
+
+  return request;
+};
 
 export const refreshSessionRequest = (
   refreshToken: string,

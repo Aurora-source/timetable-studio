@@ -2,19 +2,16 @@ import { appRoutes } from "@school-scheduler/shared";
 import { GraduationCap } from "lucide-react";
 import { Link, NavLink } from "react-router";
 
-import { useAuth } from "@/features/auth/auth-context";
 import { useSchool } from "@/features/schools/school-context";
 import { cn } from "@/lib/utils";
 
 import { getNavigationForWorkspace } from "./navigation";
 
 export const Sidebar = () => {
-  const { user } = useAuth();
   const { activeMembership, activeSchoolId } = useSchool();
   const navigation = getNavigationForWorkspace({
     activeSchoolId,
     membershipRole: activeMembership?.role,
-    userRole: user?.role,
   });
 
   return (

@@ -10,6 +10,7 @@ export type SchoolScope = {
 };
 
 export type SchoolRole = "SchoolOwner" | "SchoolAdmin" | "Teacher";
+export type WorkspaceRole = SchoolRole | "PersonalTeacher";
 export const emptyUuid = "00000000-0000-4000-8000-000000000000";
 
 export const getSchoolScopeFromRequest = (request: Request): SchoolScope => {
@@ -79,6 +80,25 @@ export const requireWorkspaceWriteAccess = async ({
     schoolId,
     userId,
   });
+};
+
+export const resolveWorkspaceRole = async ({
+  schoolId,
+  userId,
+}: {
+  schoolId: string | null;
+  userId: string;
+}): Promise<WorkspaceRole> => {
+  if (!schoolId) {
+    return "PersonalTeacher";
+  }
+
+  const membership = await requireSchoolMembership({
+    schoolId,
+    userId,
+  });
+
+  return membership.role;
 };
 
 export const assertSameSchool = (

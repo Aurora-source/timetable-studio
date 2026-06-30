@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
-import { formatTimeSlot } from "./schedule-utils";
+import { formatClassLabel, formatTimeSlot } from "./schedule-utils";
 import type { ScheduleEntry } from "./schedule-types";
 
 export const DeleteScheduleDialog = ({
@@ -29,7 +29,8 @@ export const DeleteScheduleDialog = ({
           <p className="font-medium">{schedule.subject.name}</p>
           <p className="mt-1 text-muted-foreground">
             {schedule.dayOfWeek} · {formatTimeSlot(schedule.timeSlot)} ·{" "}
-            {schedule.class.name} · {schedule.room.roomNumber}
+            {formatClassLabel(schedule.class)}
+            {schedule.room ? ` · ${schedule.room.roomNumber}` : ""}
           </p>
         </div>
 

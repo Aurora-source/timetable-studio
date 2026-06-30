@@ -197,17 +197,20 @@ const resolveRequestScheduleInput = (
   const classId = overrides.proposedClassId ?? request.proposedClassId ?? schedule?.classId;
   const subjectId =
     overrides.proposedSubjectId ?? request.proposedSubjectId ?? schedule?.subjectId;
-  const roomId = overrides.proposedRoomId ?? request.proposedRoomId ?? schedule?.roomId;
+  const roomId =
+    Object.prototype.hasOwnProperty.call(overrides, "proposedRoomId")
+      ? (overrides.proposedRoomId ?? null)
+      : request.proposedRoomId;
   const timeSlotId =
     overrides.proposedTimeSlotId ?? request.proposedTimeSlotId ?? schedule?.timeSlotId;
   const dayOfWeek =
     overrides.proposedDayOfWeek ?? request.proposedDayOfWeek ?? schedule?.dayOfWeek;
 
-  if (!teacherId || !classId || !subjectId || !roomId || !timeSlotId || !dayOfWeek) {
+  if (!teacherId || !classId || !subjectId || !timeSlotId || !dayOfWeek) {
     throw new ApiError(
       400,
       "SCHEDULE_REQUEST_INCOMPLETE",
-      "A schedule request must include teacher, class, subject, room, time slot, and day.",
+      "A schedule request must include teacher, class, subject, time slot, and day.",
     );
   }
 

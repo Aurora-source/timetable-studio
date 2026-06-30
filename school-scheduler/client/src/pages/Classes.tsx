@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useScheduleResources } from "@/features/schedules/schedule-hooks";
 import { useResourceMutations } from "@/features/schedules/schedule-hooks";
 import { downloadTextFile } from "@/features/schedules/schedule-import-export";
+import { formatClassLabel } from "@/features/schedules/schedule-utils";
 
 import { ResourcePage } from "./ResourcePage";
 
@@ -35,10 +36,19 @@ export const ClassesPage = () => {
           );
         }}
       >
-        <Input onChange={(event) => setName(event.target.value)} placeholder="Class or cohort" value={name} />
-        <Input onChange={(event) => setSection(event.target.value)} placeholder="Section" value={section} />
-        <Input onChange={(event) => setAcademicYear(event.target.value)} placeholder="Academic year" value={academicYear} />
-        <Button disabled={!name || !section || !academicYear || mutations.createClass.isPending} type="submit">
+        <label className="space-y-2 text-sm font-medium">
+          Class/Grade
+          <Input onChange={(event) => setName(event.target.value)} placeholder="7" value={name} />
+        </label>
+        <label className="space-y-2 text-sm font-medium">
+          Section
+          <Input onChange={(event) => setSection(event.target.value)} placeholder="A (optional)" value={section} />
+        </label>
+        <label className="space-y-2 text-sm font-medium">
+          Academic year
+          <Input onChange={(event) => setAcademicYear(event.target.value)} placeholder="2026-2027" value={academicYear} />
+        </label>
+        <Button className="self-end" disabled={!name || !academicYear || mutations.createClass.isPending} type="submit">
           Add
         </Button>
       </form>
@@ -73,10 +83,12 @@ export const ClassesPage = () => {
               Delete
             </Button>
           ),
-          description: `Section ${schoolClass.section}`,
+          description: schoolClass.section
+            ? `Section ${schoolClass.section}`
+            : "No section",
           id: schoolClass.id,
           meta: schoolClass.academicYear,
-          title: schoolClass.name,
+          title: formatClassLabel(schoolClass),
         }))}
         title="Classes"
       />

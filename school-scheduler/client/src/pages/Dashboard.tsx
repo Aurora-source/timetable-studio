@@ -1,5 +1,6 @@
 import { appRoutes } from "@school-scheduler/shared";
 import { ArrowRight, BellRing, CalendarDays, Clock3, DoorOpen } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +14,25 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { calculateFreePeriods } from "@/features/schedules/free-periods";
+import { useAuth } from "@/features/auth/auth-context";
+import { useSchool } from "@/features/schools/school-context";
 import {
   useSchedules,
   useTimeSlots,
 } from "@/features/schedules/schedule-hooks";
-import { formatTimeSlot, weekdays } from "@/features/schedules/schedule-utils";
 import {
+  formatClassLabel,
+  formatTimeSlot,
+} from "@/features/schedules/schedule-utils";
+import {
+  getCurrentSchedule,
+  getNextScheduleOccurrence,
+  getTodayInTimezone,
+  getTomorrowInTimezone,
+  getWorkspaceTimezone,
+} from "@/features/schedules/schedule-time";
+import {
+  getReminderButtonLabel,
   requestBrowserNotificationPermission,
   scheduleClassReminders,
   supportsBrowserNotifications,
@@ -26,12 +40,23 @@ import {
 import { loadUserSettings, saveUserSettings } from "@/features/settings/user-settings";
 
 export const DashboardPage = () => {
+  const { user } = useAuth();
   const { showToast } = useToast();
+  const { activeMembership, activeSchoolId, schoolSettings } = useSchool();
   const schedules = useSchedules({ status: "Published" });
   const timeSlots = useTimeSlots();
-  const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
-  const tomorrow =
-    weekdays[(weekdays.findIndex((weekday) => weekday === today) + 1) % weekdays.length] ?? "Monday";
+  const [remindersEnabled, setRemindersEnabled] = useState(
+    () => loadUserSettings().browserRemindersEnabled,
+  );
+  const timezone = getWorkspaceTimezone({
+    institutionTimezone:
+      schoolSettings.data?.timezone ?? activeMembership?.school.timezone,
+    isPersonal: !activeSchoolId,
+  });
+  const now = new Date();
+  const todayDate = getTodayInTimezone(timezone, now);
+  const today = todayDate.weekday;
+  const tomorrow = getTomorrowInTimezone(timezone, now);
   const todaysSchedules =
     schedules.data
       ?.filter((schedule) => schedule.dayOfWeek === today)
@@ -41,8 +66,29 @@ export const DashboardPage = () => {
       ?.filter((schedule) => schedule.dayOfWeek === tomorrow)
       .sort((first, second) => first.timeSlot.periodNumber - second.timeSlot.periodNumber)
       .slice(0, 3) ?? [];
-  const currentClass = todaysSchedules[0];
-  const nextClass = todaysSchedules[1] ?? currentClass;
+  const currentClass = getCurrentSchedule(
+    schedules.data ?? [],
+    timezone,
+    now,
+  )?.schedule;
+  const nextOccurrence = getNextScheduleOccurrence(
+    schedules.data ?? [],
+    timezone,
+    now,
+  );
+  const nextClass = nextOccurrence?.schedule;
+  const nextOccurrenceDate = nextOccurrence
+    ? getTodayInTimezone(timezone, new Date(nextOccurrence.startAt))
+    : null;
+  const nextDayLabel =
+    nextOccurrenceDate &&
+    nextOccurrenceDate.year === todayDate.year &&
+    nextOccurrenceDate.month === todayDate.month &&
+    nextOccurrenceDate.day === todayDate.day
+      ? nextClass?.dayOfWeek
+      : nextClass
+        ? `Next ${nextClass.dayOfWeek}`
+        : null;
   const freePeriodState = calculateFreePeriods(
     timeSlots.data ?? [],
     todaysSchedules,
@@ -51,14 +97,16 @@ export const DashboardPage = () => {
     {
       title: "Current class",
       description: currentClass
-        ? `${currentClass.subject.name} in ${currentClass.room.roomNumber}`
+        ? `${currentClass.subject.name} · ${formatClassLabel(currentClass.class)}${
+            currentClass.room ? ` · ${currentClass.room.roomNumber}` : ""
+          }`
         : "No class is scheduled right now.",
       icon: CalendarDays,
     },
     {
       title: "Next class",
       description: nextClass
-        ? `${formatTimeSlot(nextClass.timeSlot)} · ${nextClass.subject.name}`
+        ? `${nextDayLabel} · ${formatTimeSlot(nextClass.timeSlot)} · ${nextClass.subject.name}`
         : "No upcoming class for today.",
       icon: Clock3,
     },
@@ -70,6 +118,40 @@ export const DashboardPage = () => {
       icon: DoorOpen,
     },
   ];
+
+  const persistReminderPreference = (): void => {
+    const settings = loadUserSettings();
+
+    saveUserSettings({
+      ...settings,
+      browserRemindersEnabled: true,
+      notificationPreferences: {
+        ...settings.notificationPreferences,
+        classStart: true,
+        fifteenMinutes: true,
+        fiveMinutes: true,
+        morningSummary: true,
+      },
+    });
+    setRemindersEnabled(true);
+  };
+
+  useEffect(() => {
+    if (!remindersEnabled || !user) {
+      return;
+    }
+
+    scheduleClassReminders(schedules.data ?? [], timezone, {
+      schoolId: activeSchoolId,
+      userId: user.id,
+    });
+  }, [
+    activeSchoolId,
+    remindersEnabled,
+    schedules.data,
+    timezone,
+    user,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -91,9 +173,11 @@ export const DashboardPage = () => {
         <Button
           onClick={async () => {
             if (!supportsBrowserNotifications()) {
+              persistReminderPreference();
               showToast({
-                description: "This browser does not support local timetable reminders.",
-                title: "Notifications unavailable",
+                description:
+                  "This browser does not support system notifications. In-app reminders are enabled.",
+                title: "Browser notifications unavailable",
                 variant: "warning",
               });
               return;
@@ -102,18 +186,7 @@ export const DashboardPage = () => {
             const permission = await requestBrowserNotificationPermission();
 
             if (permission === "granted") {
-              const settings = loadUserSettings();
-              saveUserSettings({
-                ...settings,
-                notificationPreferences: {
-                  ...settings.notificationPreferences,
-                  classStart: true,
-                  fifteenMinutes: true,
-                  fiveMinutes: true,
-                  morningSummary: true,
-                },
-              });
-              scheduleClassReminders(schedules.data ?? []);
+              persistReminderPreference();
               showToast({
                 description: "Class reminders are enabled while this app is open.",
                 title: "Notifications enabled",
@@ -122,17 +195,22 @@ export const DashboardPage = () => {
               return;
             }
 
+            persistReminderPreference();
             showToast({
-              description: "Allow notifications in your browser to receive class reminders.",
+              description:
+                permission === "denied"
+                  ? "Notifications are blocked in browser settings."
+                  : "Allow notifications in your browser to receive class reminders.",
               title: "Notifications not enabled",
               variant: "warning",
             });
           }}
+          aria-pressed={remindersEnabled}
           type="button"
-          variant="secondary"
+          variant={remindersEnabled ? "default" : "secondary"}
         >
           <BellRing aria-hidden="true" size={16} />
-          Enable reminders
+          {getReminderButtonLabel(remindersEnabled)}
         </Button>
       </div>
     </section>
@@ -172,8 +250,9 @@ export const DashboardPage = () => {
             <div className="rounded-xl border border-border bg-background p-4" key={schedule.id}>
               <p className="text-sm font-medium">{schedule.subject.name}</p>
               <p className="text-sm text-muted-foreground">
-                {formatTimeSlot(schedule.timeSlot)} · {schedule.class.name} ·{" "}
-                {schedule.room.roomNumber}
+                {formatTimeSlot(schedule.timeSlot)} ·{" "}
+                {formatClassLabel(schedule.class)}
+                {schedule.room ? ` · ${schedule.room.roomNumber}` : ""}
               </p>
             </div>
           ))
@@ -196,8 +275,9 @@ export const DashboardPage = () => {
             <div className="rounded-xl border border-border bg-background p-4" key={schedule.id}>
               <p className="text-sm font-medium">{schedule.subject.name}</p>
               <p className="text-sm text-muted-foreground">
-                {formatTimeSlot(schedule.timeSlot)} · {schedule.class.name} ·{" "}
-                {schedule.room.roomNumber}
+                {formatTimeSlot(schedule.timeSlot)} ·{" "}
+                {formatClassLabel(schedule.class)}
+                {schedule.room ? ` · ${schedule.room.roomNumber}` : ""}
               </p>
             </div>
           ))

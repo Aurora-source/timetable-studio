@@ -14,7 +14,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
-import { isAdminRole } from "@/features/auth/permissions";
 import { useSchool } from "@/features/schools/school-context";
 import {
   getRequestMeta,
@@ -31,7 +30,7 @@ import {
 export const RequestDetailsPage = () => {
   const { requestId } = useParams();
   const { user } = useAuth();
-  const { activeMembership, activeSchoolId } = useSchool();
+  const { activeMembership, activeSchoolId, activeWorkspaceRole } = useSchool();
   const request = useScheduleRequest(requestId ?? null);
   const approveRequest = useApproveRequest();
   const rejectRequest = useRejectRequest();
@@ -41,12 +40,12 @@ export const RequestDetailsPage = () => {
   const canReview =
     Boolean(activeSchoolId) &&
     (activeMembership?.role === "SchoolOwner" ||
-      activeMembership?.role === "SchoolAdmin" ||
-      isAdminRole(user?.role));
+      activeMembership?.role === "SchoolAdmin");
   const canCancel =
-    user?.role === "Teacher" &&
+    Boolean(user) &&
+    activeWorkspaceRole === "Teacher" &&
     request.data?.requestStatus === "Pending" &&
-    request.data.teacher.userId === user.id;
+    request.data.teacher.userId === user?.id;
 
   if (request.isLoading) {
     return (

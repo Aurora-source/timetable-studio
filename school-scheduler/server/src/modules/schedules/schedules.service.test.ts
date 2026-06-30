@@ -37,7 +37,7 @@ type ScheduleMutationInput = Partial<ScheduleCreateInput>;
 
 type ScheduleWithRelations = Schedule & {
   class: SchoolClass;
-  room: Room;
+  room: Room | null;
   subject: Subject;
   teacher: Teacher;
   timeSlot: TimeSlot;
@@ -227,8 +227,10 @@ const createScheduleFromInput = (
     dayOfWeek: input.dayOfWeek,
     id,
     notes: input.notes ?? null,
-    room: findRequired(database.rooms, input.roomId, "Room"),
-    roomId: input.roomId,
+    room: input.roomId
+      ? findRequired(database.rooms, input.roomId, "Room")
+      : null,
+    roomId: input.roomId ?? null,
     schoolId: input.schoolId ?? null,
     status: input.status ?? ScheduleStatus.Published,
     subject: findRequired(database.subjects, input.subjectId, "Subject"),
@@ -458,6 +460,58 @@ describe("schedulesService", () => {
     expect(schedule.teacherId).toBe(records.otherTeacher.id);
     expect(schedule.status).toBe(ScheduleStatus.Published);
     expect(database.schedules).toHaveLength(1);
+  });
+
+  it("creates a schedule without a room", async () => {
+    const { actors, baseInput } = setupScheduleTest();
+
+    const schedule = await schedulesService.createSchedule(
+      actors.teacher,
+      {
+        ...baseInput,
+        roomId: null,
+      },
+      personalScope,
+    );
+
+    expect(schedule.roomId).toBeNull();
+    expect(schedule.room).toBeNull();
+  });
+
+  it("skips room conflicts when neither schedule has a room", async () => {
+    const { actors, baseInput, database, records } = setupScheduleTest();
+    const otherClass = makeClass({
+      name: "10-B",
+      ownerId: personalScope.ownerId,
+      section: "B",
+    });
+
+    database.classes.push(otherClass);
+
+    await schedulesService.createSchedule(
+      actors.teacher,
+      {
+        ...baseInput,
+        roomId: null,
+      },
+      personalScope,
+    );
+
+    await expect(
+      schedulesService.createSchedule(
+        actors.admin,
+        {
+          ...baseInput,
+          classId: otherClass.id,
+          roomId: null,
+          teacherId: records.otherTeacher.id,
+        },
+        personalScope,
+      ),
+    ).resolves.toMatchObject({
+      roomId: null,
+      teacherId: records.otherTeacher.id,
+    });
   });
 
   it("blocks teachers from publishing schedules directly", async () => {

@@ -46,13 +46,19 @@ import type {
   SchoolFormValues,
   SchoolMembership,
 } from "./school-types";
+import {
+  resolveActiveWorkspaceRole,
+  type ActiveWorkspaceRole,
+} from "./workspace-role";
 
 type SchoolContextValue = {
   activeMembership: SchoolMembership | null;
   activeSchoolId: string | null;
+  activeWorkspaceRole: ActiveWorkspaceRole | null;
   acceptInvitation: UseMutationResult<unknown, Error, string>;
   createSchool: UseMutationResult<SchoolCreateResult, Error, SchoolFormValues>;
   memberships: SchoolMembership[];
+  membershipsLoading: boolean;
   schoolSettings: UseQueryResult<SchoolSettings>;
   updateSchoolSettings: UseMutationResult<SchoolSettings, Error, SchoolSettingsFormValues>;
   setActiveSchoolId: (schoolId: string | null) => void;
@@ -148,6 +154,12 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
   const memberships = useMemo(() => schools.data ?? [], [schools.data]);
   const activeMembership =
     memberships.find((membership) => membership.schoolId === activeSchoolId) ?? null;
+  const isResolvingInvalidSchool =
+    Boolean(activeSchoolId) && schools.isSuccess && !activeMembership;
+  const activeWorkspaceRole = resolveActiveWorkspaceRole({
+    activeSchoolId,
+    membershipRole: activeMembership?.role,
+  });
 
   useEffect(() => {
     if (schools.isSuccess) {
@@ -166,9 +178,11 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
     () => ({
       activeMembership,
       activeSchoolId,
+      activeWorkspaceRole,
       acceptInvitation,
       createSchool,
       memberships,
+      membershipsLoading: schools.isLoading || isResolvingInvalidSchool,
       schoolSettings,
       setActiveSchoolId,
       updateSchoolSettings,
@@ -177,8 +191,11 @@ export const SchoolProvider = ({ children }: { children: ReactNode }) => {
       acceptInvitation,
       activeMembership,
       activeSchoolId,
+      activeWorkspaceRole,
       createSchool,
       memberships,
+      isResolvingInvalidSchool,
+      schools.isLoading,
       schoolSettings,
       setActiveSchoolId,
       updateSchoolSettings,

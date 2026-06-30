@@ -91,7 +91,7 @@ export type ScheduleEntry = {
   teacherId: string;
   classId: string;
   subjectId: string;
-  roomId: string;
+  roomId: string | null;
   timeSlotId: string;
   dayOfWeek: DayOfWeek;
   status: ScheduleStatus;
@@ -101,7 +101,7 @@ export type ScheduleEntry = {
   teacher: TeacherOption;
   class: ClassOption;
   subject: SubjectOption;
-  room: RoomOption;
+  room: RoomOption | null;
   timeSlot: TimeSlotOption;
 };
 

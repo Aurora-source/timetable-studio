@@ -7,7 +7,7 @@ import type {
   TeacherOption,
   TimeSlotOption,
 } from "./schedule-types";
-import { formatTimeSlot, weekdays } from "./schedule-utils";
+import { formatClassLabel, formatTimeSlot, weekdays } from "./schedule-utils";
 
 type ScheduleImportResources = {
   classes: ClassOption[];
@@ -106,8 +106,8 @@ export const schedulesToCsv = (schedules: ScheduleEntry[]): string => {
     schedule.timeSlot.endTime,
     schedule.teacher.fullName,
     schedule.subject.name,
-    schedule.class.name,
-    schedule.room.roomNumber,
+    formatClassLabel(schedule.class),
+    schedule.room?.roomNumber ?? "",
     schedule.notes ?? "",
   ]);
 
@@ -168,6 +168,7 @@ export const parseScheduleCsv = (
     const schoolClass = findByName(resources.classes, classValue, (classOption) => [
       classOption.name,
       `${classOption.name}-${classOption.section ?? ""}`,
+      formatClassLabel(classOption),
     ]);
     const room = findByName(resources.rooms, roomValue, (roomOption) => [roomOption.roomNumber]);
     const teacher = teacherValue
@@ -180,7 +181,7 @@ export const parseScheduleCsv = (
       (slot) => String(slot.periodNumber) === periodValue && !slot.isBreak,
     );
 
-    if (!dayOfWeek || !subject || !schoolClass || !room || !timeSlot) {
+    if (!dayOfWeek || !subject || !schoolClass || (roomValue && !room) || !timeSlot) {
       errors.push(`Row ${rowNumber} could not be matched to existing timetable resources.`);
       return;
     }
@@ -190,7 +191,7 @@ export const parseScheduleCsv = (
       dayOfWeek,
       notes,
       reason: "Imported from CSV.",
-      roomId: room.id,
+      roomId: room?.id ?? "",
       subjectId: subject.id,
       teacherId: teacher?.id ?? defaults.teacherId,
       timeSlotId: timeSlot.id,
@@ -208,8 +209,8 @@ export const createPrintableTimetable = (schedules: ScheduleEntry[]): string => 
           <td>${schedule.dayOfWeek}</td>
           <td>${formatTimeSlot(schedule.timeSlot)}</td>
           <td>${schedule.subject.name}</td>
-          <td>${schedule.class.name}</td>
-          <td>${schedule.room.roomNumber}</td>
+          <td>${formatClassLabel(schedule.class)}</td>
+          <td>${schedule.room?.roomNumber ?? "Not assigned"}</td>
           <td>${schedule.teacher.fullName}</td>
         </tr>`,
     )

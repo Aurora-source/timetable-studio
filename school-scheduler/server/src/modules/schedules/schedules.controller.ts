@@ -9,17 +9,24 @@ import {
 import { ApiError } from "../../utils/api-error.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
-import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
+import {
+  getSchoolScopeFromRequest,
+  resolveWorkspaceRole,
+  type SchoolScope,
+} from "../../utils/school-scope.js";
 import { schedulesService } from "./schedules.service.js";
 
-const getActor = (request: Request) => {
+const getActor = async (request: Request, scope: SchoolScope) => {
   if (!request.auth || request.auth.role === "Visitor") {
     throw new ApiError(401, "AUTH_REQUIRED", "Authentication is required.");
   }
 
   return {
     email: request.auth.email,
-    role: request.auth.role,
+    role: await resolveWorkspaceRole({
+      schoolId: scope.schoolId,
+      userId: request.auth.userId,
+    }),
     userId: request.auth.userId,
   };
 };
@@ -50,12 +57,13 @@ export const getScheduleController: RequestHandler = asyncHandler(
 
 export const createScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const actor = getActor(request);
+    const scope = getSchoolScopeFromRequest(request);
+    const actor = await getActor(request, scope);
     const input = scheduleCreateSchema.parse(request.body);
     const schedule = await schedulesService.createSchedule(
       actor,
       input,
-      getSchoolScopeFromRequest(request),
+      scope,
     );
 
     sendData(response, request, schedule, 201);
@@ -64,14 +72,15 @@ export const createScheduleController: RequestHandler = asyncHandler(
 
 export const updateScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const actor = getActor(request);
+    const scope = getSchoolScopeFromRequest(request);
+    const actor = await getActor(request, scope);
     const scheduleId = databaseIdSchema.parse(request.params.id);
     const input = scheduleUpdateSchema.parse(request.body);
     const schedule = await schedulesService.updateSchedule(
       actor,
       scheduleId,
       input,
-      getSchoolScopeFromRequest(request),
+      scope,
     );
 
     sendData(response, request, schedule);
@@ -80,12 +89,13 @@ export const updateScheduleController: RequestHandler = asyncHandler(
 
 export const deleteScheduleController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const actor = getActor(request);
+    const scope = getSchoolScopeFromRequest(request);
+    const actor = await getActor(request, scope);
     const scheduleId = databaseIdSchema.parse(request.params.id);
     const result = await schedulesService.deleteSchedule(
       actor,
       scheduleId,
-      getSchoolScopeFromRequest(request),
+      scope,
     );
 
     sendData(response, request, result);

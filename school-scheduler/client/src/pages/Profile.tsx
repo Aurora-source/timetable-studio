@@ -10,10 +10,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/auth-context";
 import { useCurrentUser } from "@/features/auth/auth-hooks";
+import { useSchool } from "@/features/schools/school-context";
+import { formatWorkspaceRole } from "@/features/schools/workspace-role";
 
 export const ProfilePage = () => {
   const auth = useAuth();
   const currentUser = useCurrentUser();
+  const { activeWorkspaceRole } = useSchool();
   const user = currentUser.data ?? auth.user;
 
   return (
@@ -62,7 +65,9 @@ export const ProfilePage = () => {
                 <Shield aria-hidden="true" size={16} />
                 Role
               </div>
-              <p className="text-sm text-muted-foreground">{user?.role}</p>
+              <p className="text-sm text-muted-foreground">
+                {formatWorkspaceRole(activeWorkspaceRole)}
+              </p>
             </div>
             <div className="rounded-xl border border-border bg-background p-4">
               <p className="text-sm font-medium">Status</p>

@@ -22,6 +22,7 @@ export const ResourcePage = ({
   description,
   emptyDescription = "No records found for the active workspace.",
   icon: Icon,
+  hidePageHeader = false,
   isError = false,
   isLoading = false,
   items = [],
@@ -30,16 +31,19 @@ export const ResourcePage = ({
   description: string;
   emptyDescription?: string;
   icon: LucideIcon;
+  hidePageHeader?: boolean;
   isError?: boolean;
   isLoading?: boolean;
   items?: ResourcePageItem[];
   title: string;
 }) => (
   <div className="space-y-6">
-    <section className="space-y-2">
-      <h1 className="text-2xl font-semibold tracking-normal">{title}</h1>
-      <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
-    </section>
+    {!hidePageHeader ? (
+      <section className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-normal">{title}</h1>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
+      </section>
+    ) : null}
     <Card>
       <CardHeader>
         <div className="flex items-center gap-3">

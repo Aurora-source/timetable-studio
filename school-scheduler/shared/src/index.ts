@@ -46,6 +46,7 @@ export const appRoutes = {
   landing: "/",
   login: "/login",
   register: "/register",
+  googleCallback: "/auth/google/callback",
   onboarding: "/onboarding",
   unauthorized: "/unauthorized",
   forbidden: "/forbidden",

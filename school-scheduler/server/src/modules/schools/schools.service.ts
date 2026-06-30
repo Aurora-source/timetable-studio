@@ -113,15 +113,6 @@ const acceptInvitationRecord = async (
       },
     });
 
-    await transaction.user.update({
-      data: {
-        role: invitation.role,
-      },
-      where: {
-        id: userId,
-      },
-    });
-
     return {
       invitation: acceptedInvitation,
       membership,
@@ -208,15 +199,6 @@ export const schoolsService = {
         },
         include: {
           school: true,
-        },
-      });
-
-      await transaction.user.update({
-        data: {
-          role: "SchoolOwner",
-        },
-        where: {
-          id: ownerId,
         },
       });
 

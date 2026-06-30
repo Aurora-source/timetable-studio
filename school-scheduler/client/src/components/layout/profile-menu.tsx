@@ -7,10 +7,13 @@ import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
 import { useLogout } from "@/features/auth/auth-hooks";
+import { useSchool } from "@/features/schools/school-context";
+import { formatWorkspaceRole } from "@/features/schools/workspace-role";
 
 export const ProfileMenu = () => {
   const { theme, setTheme } = useTheme();
   const { user } = useAuth();
+  const { activeWorkspaceRole } = useSchool();
   const logout = useLogout();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -53,7 +56,9 @@ export const ProfileMenu = () => {
             <p className="truncate text-sm font-medium">
               {user?.teacher?.fullName ?? user?.email ?? "Account"}
             </p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{user?.role}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">
+              {formatWorkspaceRole(activeWorkspaceRole)}
+            </p>
           </div>
 
           <Link

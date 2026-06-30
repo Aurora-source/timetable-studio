@@ -49,6 +49,7 @@ export const createScheduleRequest = (
   apiRequest<ScheduleEntry>("/api/schedules", {
     body: JSON.stringify({
       ...values,
+      roomId: values.roomId || null,
       notes: values.notes.trim() ? values.notes.trim() : null,
       reason: undefined,
     }),
@@ -65,6 +66,7 @@ export const updateScheduleRequest = ({
   apiRequest<ScheduleEntry>(`/api/schedules/${scheduleId}`, {
     body: JSON.stringify({
       ...values,
+      roomId: values.roomId || null,
       notes: values.notes.trim() ? values.notes.trim() : null,
       reason: undefined,
     }),
@@ -232,7 +234,7 @@ export const createScheduleChangeRequest = ({
       proposedClassId: values.classId,
       proposedDayOfWeek: values.dayOfWeek,
       proposedNotes: values.notes.trim() ? values.notes.trim() : null,
-      proposedRoomId: values.roomId,
+      proposedRoomId: values.roomId || null,
       proposedSubjectId: values.subjectId,
       proposedTeacherId: values.teacherId,
       proposedTimeSlotId: values.timeSlotId,
@@ -254,7 +256,7 @@ export const updateScheduleChangeRequest = ({
       proposedClassId: values.classId,
       proposedDayOfWeek: values.dayOfWeek,
       proposedNotes: values.notes.trim() ? values.notes.trim() : null,
-      proposedRoomId: values.roomId,
+      proposedRoomId: values.roomId || null,
       proposedSubjectId: values.subjectId,
       proposedTeacherId: values.teacherId,
       proposedTimeSlotId: values.timeSlotId,
@@ -317,7 +319,7 @@ export const checkScheduleConflictsRequest = ({
       body: JSON.stringify({
         classId: values.classId,
         dayOfWeek: values.dayOfWeek,
-        roomId: values.roomId,
+        roomId: values.roomId || null,
         scheduleId: scheduleId ?? null,
         subjectId: values.subjectId,
         teacherId: values.teacherId,

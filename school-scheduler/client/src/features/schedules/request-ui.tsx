@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { formatTimeSlot } from "./schedule-utils";
+import { formatClassLabel, formatTimeSlot } from "./schedule-utils";
 import type { ScheduleRequestEntry, ScheduleRequestStatus } from "./schedule-types";
 
 const statusClassName = {
@@ -24,10 +24,16 @@ export const getRequestTitle = (request: ScheduleRequestEntry): string =>
 export const getRequestMeta = (request: ScheduleRequestEntry): string => {
   const day = request.proposedDayOfWeek ?? request.schedule?.dayOfWeek ?? "Unscheduled";
   const timeSlot = request.proposedTimeSlot ?? request.schedule?.timeSlot;
-  const room = request.proposedRoom?.roomNumber ?? request.schedule?.room.roomNumber ?? "No room";
-  const schoolClass = request.proposedClass?.name ?? request.schedule?.class.name ?? "No class";
+  const room =
+    request.proposedRoom?.roomNumber ??
+    (request.proposedRoomId === null
+      ? "No room"
+      : request.schedule?.room?.roomNumber ?? "No room");
+  const schoolClass = request.proposedClass ?? request.schedule?.class;
 
-  return `${day} · ${timeSlot ? formatTimeSlot(timeSlot) : "No time"} · ${schoolClass} · ${room}`;
+  return `${day} · ${timeSlot ? formatTimeSlot(timeSlot) : "No time"} · ${
+    schoolClass ? formatClassLabel(schoolClass) : "No class"
+  } · ${room}`;
 };
 
 export const ScheduleRequestRow = ({

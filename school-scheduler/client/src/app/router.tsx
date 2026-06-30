@@ -22,6 +22,11 @@ const DashboardPage = lazy(() =>
 const ForbiddenPage = lazy(() =>
   import("@/pages/Forbidden").then((module) => ({ default: module.ForbiddenPage })),
 );
+const GoogleAuthCallbackPage = lazy(() =>
+  import("@/pages/GoogleAuthCallback").then((module) => ({
+    default: module.GoogleAuthCallbackPage,
+  })),
+);
 const LandingPage = lazy(() =>
   import("@/pages/Landing").then((module) => ({ default: module.LandingPage })),
 );
@@ -111,6 +116,10 @@ export const router = createBrowserRouter([
   {
     path: appRoutes.register,
     element: withSuspense(<RegisterPage />),
+  },
+  {
+    path: appRoutes.googleCallback,
+    element: withSuspense(<GoogleAuthCallbackPage />),
   },
   {
     path: appRoutes.unauthorized,

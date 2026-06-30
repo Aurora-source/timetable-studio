@@ -46,6 +46,12 @@ export const timeFromDate = (date: Date): string =>
   `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
 export const timeFromTimeSlot = (value: string): string => {
+  const wallClockTime = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
+
+  if (wallClockTime) {
+    return `${wallClockTime[1]}:${wallClockTime[2]}`;
+  }
+
   const date = new Date(value);
 
   return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
@@ -59,6 +65,26 @@ const timeToMinutes = (time: string): number => {
 
 export const formatTimeSlot = (timeSlot: TimeSlotOption): string =>
   `${timeFromTimeSlot(timeSlot.startTime)}–${timeFromTimeSlot(timeSlot.endTime)}`;
+
+export const formatClassLabel = ({
+  name,
+  section,
+}: {
+  name: string;
+  section?: string | null;
+}): string => {
+  const normalizedName = name.trim().replace(/^class\s+/i, "");
+  const normalizedSection = section?.trim() ?? "";
+  const alreadyIncludesSection =
+    normalizedSection &&
+    normalizedName.toLowerCase().endsWith(`-${normalizedSection.toLowerCase()}`);
+
+  return `Class ${normalizedName}${
+    normalizedSection && !alreadyIncludesSection
+      ? `-${normalizedSection}`
+      : ""
+  }`;
+};
 
 export const findTimeSlotForTime = (
   timeSlots: TimeSlotOption[],
@@ -87,7 +113,7 @@ export const scheduleToEvent = (schedule: ScheduleEntry): EventInput => {
     id: schedule.id,
     start: `${anchorDates[schedule.dayOfWeek]}T${startTime}:00`,
     end: `${anchorDates[schedule.dayOfWeek]}T${endTime}:00`,
-    title: `${schedule.subject.shortCode} · ${schedule.class.name}`,
+    title: `${schedule.subject.shortCode} · ${formatClassLabel(schedule.class)}`,
   };
 };
 
@@ -95,7 +121,7 @@ export const scheduleToFormValues = (schedule: ScheduleEntry): ScheduleFormValue
   classId: schedule.classId,
   dayOfWeek: schedule.dayOfWeek,
   notes: schedule.notes ?? "",
-  roomId: schedule.roomId,
+  roomId: schedule.roomId ?? "",
   reason: "",
   subjectId: schedule.subjectId,
   teacherId: schedule.teacherId,

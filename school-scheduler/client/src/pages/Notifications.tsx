@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,12 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/features/auth/auth-context";
+import {
+  inAppReminderEvent,
+  markInAppReminderRead,
+  readInAppReminders,
+} from "@/features/notifications/in-app-reminders";
 import {
   useMarkNotificationRead,
   useNotifications,
@@ -25,10 +32,14 @@ import { getInvitationAcceptErrorMessage } from "@/features/schools/invitation-u
 import { queryClient } from "@/lib/query-client";
 
 export const NotificationsPage = () => {
+  const { user } = useAuth();
   const { activeSchoolId } = useSchool();
   const { showToast } = useToast();
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
+  const [localReminders, setLocalReminders] = useState(() =>
+    user ? readInAppReminders(user.id) : [],
+  );
   const pendingInvitations = useQuery({
     queryFn: listPendingInvitationsRequest,
     queryKey: ["pending-invitations"],
@@ -52,10 +63,39 @@ export const NotificationsPage = () => {
       });
     },
   });
-  const visibleNotifications =
-    notifications.data?.filter(
-      (notification) => activeSchoolId || notification.type !== "Request",
-    ) ?? [];
+  useEffect(() => {
+    const refreshReminders = (): void => {
+      setLocalReminders(user ? readInAppReminders(user.id) : []);
+    };
+
+    refreshReminders();
+    window.addEventListener(inAppReminderEvent, refreshReminders);
+
+    return () => {
+      window.removeEventListener(inAppReminderEvent, refreshReminders);
+    };
+  }, [user]);
+
+  const visibleNotifications = useMemo(
+    () =>
+      [
+        ...(notifications.data?.filter(
+          (notification) => activeSchoolId || notification.type !== "Request",
+        ) ?? []),
+        ...localReminders.filter(
+          (reminder) => reminder.schoolId === activeSchoolId,
+        ),
+      ].sort(
+        (first, second) =>
+          new Date(second.createdAt).getTime() -
+          new Date(first.createdAt).getTime(),
+      ),
+    [activeSchoolId, localReminders, notifications.data],
+  );
+  const localReminderIds = useMemo(
+    () => new Set(localReminders.map((reminder) => reminder.id)),
+    [localReminders],
+  );
 
   return (
     <div className="space-y-6">
@@ -133,7 +173,15 @@ export const NotificationsPage = () => {
                 {!notification.isRead ? (
                   <Button
                     disabled={markRead.isPending}
-                    onClick={() => markRead.mutate(notification.id)}
+                    onClick={() => {
+                      if (user && localReminderIds.has(notification.id)) {
+                        markInAppReminderRead(user.id, notification.id);
+                        setLocalReminders(readInAppReminders(user.id));
+                        return;
+                      }
+
+                      markRead.mutate(notification.id);
+                    }}
                     type="button"
                     variant="secondary"
                   >

@@ -6,11 +6,19 @@ import { createId } from "../../utils/id.js";
 import type {
   EmailPasswordLoginInput,
   EmailPasswordRegisterInput,
+  GoogleExchangeInput,
   GoogleLoginInput,
   RefreshTokenInput,
 } from "./auth.schemas.js";
 import type { AuthenticatedUser, AuthSession } from "./auth.types.js";
-import { verifyGoogleIdToken } from "./google-oauth.service.js";
+import {
+  consumeGoogleAuthCode,
+  issueGoogleAuthCode,
+} from "./google-auth-code.service.js";
+import {
+  verifyGoogleIdToken,
+  type GoogleIdentity,
+} from "./google-oauth.service.js";
 import { hashPassword, verifyPassword } from "./password.service.js";
 import {
   createAccessToken,
@@ -57,6 +65,10 @@ const publicUserSelect = {
 type AuthUserRecord = Prisma.UserGetPayload<{ select: typeof userAuthSelect }>;
 type PublicUserRecord = Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
 type RefreshTokenCreateDelegate = Pick<PrismaClient["refreshToken"], "create">;
+type GoogleUserDelegate = Pick<
+  PrismaClient["user"],
+  "create" | "findFirst" | "findUnique" | "update"
+>;
 
 const authenticationFailed = (): ApiError =>
   new ApiError(401, "AUTH_INVALID_CREDENTIALS", "Invalid email or password.");
@@ -120,6 +132,78 @@ const createSession = async (
   };
 };
 
+const resolveGoogleUser = async (
+  userDelegate: GoogleUserDelegate,
+  identity: GoogleIdentity,
+): Promise<AuthUserRecord> => {
+  const existingUser = await userDelegate.findFirst({
+    select: userAuthSelect,
+    where: {
+      OR: [{ email: identity.email }, { googleId: identity.googleId }],
+    },
+  });
+
+  if (!existingUser) {
+    return userDelegate.create({
+      data: {
+        email: identity.email,
+        googleId: identity.googleId,
+        role: "PersonalTeacher",
+        teacher: {
+          create: {
+            color: "#2563EB",
+            department: "Personal",
+            employeeCode: createEmployeeCode(),
+            fullName: identity.name ?? fallbackNameFromEmail(identity.email),
+          },
+        },
+      },
+      select: userAuthSelect,
+    });
+  }
+
+  if (!existingUser.isActive) {
+    throw new ApiError(
+      403,
+      "GOOGLE_ACCOUNT_NOT_ALLOWED",
+      "This Google account is not allowed to sign in.",
+    );
+  }
+
+  if (existingUser.googleId && existingUser.googleId !== identity.googleId) {
+    throw new ApiError(
+      409,
+      "GOOGLE_ACCOUNT_CONFLICT",
+      "This email is linked to another Google account.",
+    );
+  }
+
+  if (!existingUser.googleId) {
+    return userDelegate.update({
+      data: {
+        googleId: identity.googleId,
+      },
+      select: userAuthSelect,
+      where: {
+        id: existingUser.id,
+      },
+    });
+  }
+
+  return existingUser;
+};
+
+const authenticateWithGoogle = async (
+  identity: GoogleIdentity,
+): Promise<AuthSession> => {
+  const prisma = await getPrisma();
+  const user = await prisma.$transaction((transaction) =>
+    resolveGoogleUser(transaction.user, identity),
+  );
+
+  return createSession(prisma.refreshToken, user);
+};
+
 export const authService = {
   registerWithEmail: async (input: EmailPasswordRegisterInput): Promise<AuthSession> => {
     const prisma = await getPrisma();
@@ -161,41 +245,9 @@ export const authService = {
   },
 
   registerWithGoogle: async (input: GoogleLoginInput): Promise<AuthSession> => {
-    const prisma = await getPrisma();
-    const googleIdentity = await verifyGoogleIdToken(input.idToken);
-    const existingUser = await prisma.user.findFirst({
-      select: {
-        id: true,
-      },
-      where: {
-        OR: [{ email: googleIdentity.email }, { googleId: googleIdentity.googleId }],
-      },
-    });
+    const identity = await verifyGoogleIdToken(input.idToken);
 
-    if (existingUser) {
-      throw accountAlreadyExists();
-    }
-
-    return prisma.$transaction(async (transaction) => {
-      const user = await transaction.user.create({
-        data: {
-          email: googleIdentity.email,
-          googleId: googleIdentity.googleId,
-          role: "PersonalTeacher",
-          teacher: {
-            create: {
-              color: "#2563EB",
-              department: "Personal",
-              employeeCode: createEmployeeCode(),
-              fullName: googleIdentity.name ?? fallbackNameFromEmail(googleIdentity.email),
-            },
-          },
-        },
-        select: userAuthSelect,
-      });
-
-      return createSession(transaction.refreshToken, user);
-    });
+    return authenticateWithGoogle(identity);
   },
 
   loginWithEmail: async (input: EmailPasswordLoginInput): Promise<AuthSession> => {
@@ -219,21 +271,34 @@ export const authService = {
   },
 
   loginWithGoogle: async (input: GoogleLoginInput): Promise<AuthSession> => {
+    const identity = await verifyGoogleIdToken(input.idToken);
+
+    return authenticateWithGoogle(identity);
+  },
+
+  createGoogleRedirectCode: async (identity: GoogleIdentity): Promise<string> => {
     const prisma = await getPrisma();
-    const googleIdentity = await verifyGoogleIdToken(input.idToken);
+    const user = await prisma.$transaction((transaction) =>
+      resolveGoogleUser(transaction.user, identity),
+    );
+
+    return issueGoogleAuthCode(user.id);
+  },
+
+  exchangeGoogleRedirectCode: async (
+    input: GoogleExchangeInput,
+  ): Promise<AuthSession> => {
+    const userId = consumeGoogleAuthCode(input.code);
+    const prisma = await getPrisma();
     const user = await prisma.user.findUnique({
       select: userAuthSelect,
       where: {
-        googleId: googleIdentity.googleId,
+        id: userId,
       },
     });
 
-    if (!user || !user.isActive) {
-      throw new ApiError(
-        403,
-        "GOOGLE_ACCOUNT_NOT_ALLOWED",
-        "This Google account is not allowed to sign in.",
-      );
+    if (!user?.isActive) {
+      throw new ApiError(401, "GOOGLE_AUTH_CODE_INVALID", "Google login is invalid.");
     }
 
     return createSession(prisma.refreshToken, user);

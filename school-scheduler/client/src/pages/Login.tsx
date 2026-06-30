@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { appRoutes } from "@school-scheduler/shared";
-import { Chrome, GraduationCap, Mail } from "lucide-react";
+import { GraduationCap, Mail } from "lucide-react";
 import { useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router";
@@ -17,10 +17,9 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/features/auth/auth-context";
+import { GoogleAuthButton } from "@/features/auth/google-auth-button";
 import { useGoogleLogin, useLogin } from "@/features/auth/auth-hooks";
-import { useGoogleIdentity } from "@/features/auth/google-identity";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email address."),
@@ -34,7 +33,6 @@ export const LoginPage = () => {
   const auth = useAuth();
   const login = useLogin();
   const googleLogin = useGoogleLogin();
-  const { showToast } = useToast();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -43,7 +41,6 @@ export const LoginPage = () => {
       rememberMe: true,
     },
   });
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   const handleGoogleCredential = useCallback(
     (idToken: string) => {
       googleLogin.mutate({
@@ -53,11 +50,6 @@ export const LoginPage = () => {
     },
     [form, googleLogin],
   );
-  const googleIdentity = useGoogleIdentity({
-    clientId: googleClientId,
-    onCredential: handleGoogleCredential,
-  });
-
   const onSubmit = (values: LoginFormValues): void => {
     login.mutate(values);
   };
@@ -160,29 +152,12 @@ export const LoginPage = () => {
               <div className="h-px flex-1 bg-border" />
             </div>
 
-            <Button
-              className="w-full"
-              disabled={
-                googleLogin.isPending ||
-                (googleIdentity.isConfigured && !googleIdentity.isReady)
-              }
-              onClick={() => {
-                googleIdentity.prompt(() => {
-                  showToast({
-                    description: googleIdentity.isConfigured
-                      ? "Google sign-in is unavailable right now."
-                      : "Set VITE_GOOGLE_CLIENT_ID to enable Google sign-in.",
-                    title: "Google sign-in unavailable",
-                    variant: "warning",
-                  });
-                });
-              }}
-              type="button"
-              variant="secondary"
-            >
-              <Chrome aria-hidden="true" size={17} />
-              {googleLogin.isPending ? "Signing in" : "Continue with Google"}
-            </Button>
+            <GoogleAuthButton
+              intent="login"
+              isPending={googleLogin.isPending}
+              onCredential={handleGoogleCredential}
+              rememberMe={form.watch("rememberMe")}
+            />
 
             <p className="mt-6 text-center text-xs text-muted-foreground">
               Version {import.meta.env.VITE_APP_VERSION ?? "0.1.0"}

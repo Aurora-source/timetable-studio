@@ -133,7 +133,7 @@ export const scheduleRequestMutationSchema = z
     proposedTeacherId: databaseIdSchema.optional(),
     proposedClassId: databaseIdSchema.optional(),
     proposedSubjectId: databaseIdSchema.optional(),
-    proposedRoomId: databaseIdSchema.optional(),
+    proposedRoomId: nullableDatabaseIdSchema.optional(),
     proposedTimeSlotId: databaseIdSchema.optional(),
     proposedDayOfWeek: dayOfWeekSchema.optional(),
     proposedNotes: z.string().trim().nullable().optional(),
@@ -150,7 +150,7 @@ export const scheduleRequestReviewSchema = z
     proposedTeacherId: databaseIdSchema.optional(),
     proposedClassId: databaseIdSchema.optional(),
     proposedSubjectId: databaseIdSchema.optional(),
-    proposedRoomId: databaseIdSchema.optional(),
+    proposedRoomId: nullableDatabaseIdSchema.optional(),
     proposedTimeSlotId: databaseIdSchema.optional(),
     proposedDayOfWeek: dayOfWeekSchema.optional(),
     proposedNotes: z.string().trim().nullable().optional(),
@@ -165,7 +165,7 @@ export const conflictCheckSchema = z
     teacherId: databaseIdSchema,
     classId: databaseIdSchema,
     subjectId: databaseIdSchema,
-    roomId: databaseIdSchema,
+    roomId: nullableDatabaseIdSchema.optional(),
     timeSlotId: databaseIdSchema,
     dayOfWeek: dayOfWeekSchema,
   })
@@ -246,7 +246,7 @@ export const classCreateSchema = z
   .object({
     schoolId: nullableDatabaseIdSchema.optional(),
     name: nonEmptyStringSchema.max(80),
-    section: nonEmptyStringSchema.max(16),
+    section: z.string().trim().max(16),
     academicYear: nonEmptyStringSchema.max(24),
   })
   .strict();
@@ -288,7 +288,7 @@ export const scheduleCreateSchema = z
     teacherId: databaseIdSchema,
     classId: databaseIdSchema,
     subjectId: databaseIdSchema,
-    roomId: databaseIdSchema,
+    roomId: nullableDatabaseIdSchema.optional(),
     timeSlotId: databaseIdSchema,
     dayOfWeek: dayOfWeekSchema,
     status: scheduleStatusSchema.default("Published"),

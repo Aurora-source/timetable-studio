@@ -320,7 +320,7 @@ model Schedule {
   teacherId  String         @map("teacher_id") @db.Uuid
   classId    String         @map("class_id") @db.Uuid
   subjectId  String         @map("subject_id") @db.Uuid
-  roomId     String         @map("room_id") @db.Uuid
+  roomId     String?        @map("room_id") @db.Uuid
   timeSlotId String         @map("time_slot_id") @db.Uuid
   dayOfWeek  DayOfWeek      @map("day_of_week")
   status     ScheduleStatus @default(Published)
@@ -331,7 +331,7 @@ model Schedule {
   teacher  Teacher           @relation(fields: [teacherId], references: [id], onDelete: Restrict)
   class    Class             @relation(fields: [classId], references: [id], onDelete: Restrict)
   subject  Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  room     Room              @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  room     Room?             @relation(fields: [roomId], references: [id], onDelete: Restrict)
   timeSlot TimeSlot          @relation(fields: [timeSlotId], references: [id], onDelete: Restrict)
   school   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   requests ScheduleRequest[]

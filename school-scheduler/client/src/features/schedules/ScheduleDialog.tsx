@@ -10,7 +10,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
-import { formatTimeSlot, scheduleToFormValues, weekdays } from "./schedule-utils";
+import {
+  formatClassLabel,
+  formatTimeSlot,
+  scheduleToFormValues,
+  weekdays,
+} from "./schedule-utils";
 import type {
   ClassOption,
   RoomOption,
@@ -27,7 +32,7 @@ const scheduleFormSchema = z.object({
   dayOfWeek: z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]),
   notes: z.string().max(500).default(""),
   reason: z.string().max(1000).default(""),
-  roomId: z.string().uuid("Select a room."),
+  roomId: z.union([z.string().uuid(), z.literal("")]),
   subjectId: z.string().uuid("Select a subject."),
   teacherId: z.string().uuid("Select a teacher."),
   timeSlotId: z.string().uuid("Select a time slot."),
@@ -178,7 +183,7 @@ export const ScheduleDialog = ({
               <option value="">Select class</option>
               {classes.map((schoolClass) => (
                 <option key={schoolClass.id} value={schoolClass.id}>
-                  {schoolClass.name}
+                  {formatClassLabel(schoolClass)}
                 </option>
               ))}
             </Select>
@@ -189,7 +194,7 @@ export const ScheduleDialog = ({
               Room
             </label>
             <Select disabled={fieldsDisabled} id="roomId" {...form.register("roomId")}>
-              <option value="">Select room</option>
+              <option value="">No room</option>
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.roomNumber}
