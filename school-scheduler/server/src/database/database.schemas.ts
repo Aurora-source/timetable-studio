@@ -14,6 +14,11 @@ export const platformUserRoleSchema = z.enum([
   "SuperAdmin",
 ]);
 export const schoolMemberRoleSchema = z.enum(["SchoolOwner", "SchoolAdmin", "Teacher"]);
+export const schoolMembershipRoleUpdateSchema = z
+  .object({
+    role: schoolMemberRoleSchema.exclude(["SchoolOwner"]),
+  })
+  .strict();
 export const roomTypeSchema = z.string().trim().min(1).max(80);
 export const dayOfWeekSchema = z.enum([
   "Monday",
@@ -112,6 +117,9 @@ export type SchoolCreateInput = z.infer<typeof schoolCreateSchema>;
 export type SchoolUpdateInput = z.infer<typeof schoolUpdateSchema>;
 export type InvitationCreateInput = z.infer<typeof invitationCreateSchema>;
 export type InvitationAcceptInput = z.infer<typeof invitationAcceptSchema>;
+export type SchoolMembershipRoleUpdateInput = z.infer<
+  typeof schoolMembershipRoleUpdateSchema
+>;
 
 export const notificationListQuerySchema = listQuerySchema.extend({
   isRead: z.coerce.boolean().optional(),

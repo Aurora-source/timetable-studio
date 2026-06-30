@@ -5,6 +5,7 @@ import { parseSchoolCreateResult } from "./school-creation";
 import type {
   InvitationCreateResult,
   InvitationFormValues,
+  InstitutionManagement,
   PendingInvitation,
   SchoolCreateResult,
   SchoolFormValues,
@@ -64,3 +65,49 @@ export const acceptInvitationByIdRequest = (
   apiRequest<unknown>(`/api/schools/invitations/${invitationId}/accept`, {
     method: "POST",
   });
+
+export const getInstitutionManagementRequest = (
+  schoolId: string,
+): Promise<InstitutionManagement> =>
+  apiRequest<InstitutionManagement>(`/api/schools/${schoolId}/management`);
+
+export const updateInstitutionMemberRoleRequest = ({
+  membershipId,
+  role,
+  schoolId,
+}: {
+  membershipId: string;
+  role: "SchoolAdmin" | "Teacher";
+  schoolId: string;
+}): Promise<SchoolMembership> =>
+  apiRequest<SchoolMembership>(
+    `/api/schools/${schoolId}/members/${membershipId}`,
+    {
+      body: JSON.stringify({ role }),
+      method: "PATCH",
+    },
+  );
+
+export const removeInstitutionMemberRequest = ({
+  membershipId,
+  schoolId,
+}: {
+  membershipId: string;
+  schoolId: string;
+}): Promise<{ success: true }> =>
+  apiRequest<{ success: true }>(
+    `/api/schools/${schoolId}/members/${membershipId}`,
+    {
+      method: "DELETE",
+    },
+  );
+
+export const notifyInstitutionMembersRequest = (
+  schoolId: string,
+): Promise<{ notified: number }> =>
+  apiRequest<{ notified: number }>(
+    `/api/schools/${schoolId}/timetable-notifications`,
+    {
+      method: "POST",
+    },
+  );

@@ -7,6 +7,7 @@ import type {
   InvitationCreateInput,
   ListQueryInput,
   SchoolCreateInput,
+  SchoolMembershipRoleUpdateInput,
 } from "../../database/database.schemas.js";
 import { ApiError } from "../../utils/api-error.js";
 import { emitRealtimeEvent } from "../../utils/realtime.js";
@@ -338,6 +339,227 @@ export const schoolsService = {
     );
 
     return acceptInvitationRecord(userId, invitation);
+  },
+
+  getInstitutionManagement: async ({
+    actorId,
+    schoolId,
+  }: {
+    actorId: string;
+    schoolId: string;
+  }) => {
+    const prisma = await getPrisma();
+
+    await requireSchoolMembership({
+      allowedRoles: ["SchoolOwner", "SchoolAdmin"],
+      schoolId,
+      userId: actorId,
+    });
+
+    const [school, members, pendingInvitations] = await Promise.all([
+      prisma.school.findUnique({
+        select: {
+          id: true,
+          name: true,
+        },
+        where: {
+          id: schoolId,
+        },
+      }),
+      prisma.schoolMembership.findMany({
+        include: {
+          user: {
+            select: {
+              email: true,
+              id: true,
+              teacher: {
+                select: {
+                  fullName: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          createdAt: "asc",
+        },
+        where: {
+          schoolId,
+        },
+      }),
+      prisma.invitation.count({
+        where: {
+          expiresAt: {
+            gt: new Date(),
+          },
+          schoolId,
+          status: "Pending",
+        },
+      }),
+    ]);
+
+    if (!school) {
+      throw new ApiError(404, "SCHOOL_NOT_FOUND", "Institution was not found.");
+    }
+
+    return {
+      counts: {
+        admins: members.filter((member) =>
+          ["SchoolOwner", "SchoolAdmin"].includes(member.role),
+        ).length,
+        members: members.length,
+        pendingInvitations,
+        teachers: members.filter((member) => member.role === "Teacher").length,
+      },
+      institution: school,
+      members: members.map((member) => ({
+        email: member.user.email,
+        fullName: member.user.teacher?.fullName ?? member.user.email,
+        id: member.id,
+        joinedAt: member.createdAt,
+        role: member.role,
+        userId: member.userId,
+      })),
+    };
+  },
+
+  updateInstitutionMemberRole: async ({
+    actorId,
+    input,
+    membershipId,
+    schoolId,
+  }: {
+    actorId: string;
+    input: SchoolMembershipRoleUpdateInput;
+    membershipId: string;
+    schoolId: string;
+  }) => {
+    const prisma = await getPrisma();
+
+    await requireSchoolMembership({
+      allowedRoles: ["SchoolOwner", "SchoolAdmin"],
+      schoolId,
+      userId: actorId,
+    });
+
+    const membership = await prisma.schoolMembership.findFirst({
+      where: {
+        id: membershipId,
+        schoolId,
+      },
+    });
+
+    if (!membership) {
+      throw new ApiError(404, "MEMBERSHIP_NOT_FOUND", "Institution member was not found.");
+    }
+
+    if (membership.role === "SchoolOwner") {
+      throw new ApiError(
+        409,
+        "LAST_OWNER_PROTECTED",
+        "The institution owner role cannot be changed.",
+      );
+    }
+
+    return prisma.schoolMembership.update({
+      data: {
+        role: input.role,
+      },
+      where: {
+        id: membership.id,
+      },
+    });
+  },
+
+  removeInstitutionMember: async ({
+    actorId,
+    membershipId,
+    schoolId,
+  }: {
+    actorId: string;
+    membershipId: string;
+    schoolId: string;
+  }) => {
+    const prisma = await getPrisma();
+
+    await requireSchoolMembership({
+      allowedRoles: ["SchoolOwner", "SchoolAdmin"],
+      schoolId,
+      userId: actorId,
+    });
+
+    const membership = await prisma.schoolMembership.findFirst({
+      where: {
+        id: membershipId,
+        schoolId,
+      },
+    });
+
+    if (!membership) {
+      throw new ApiError(404, "MEMBERSHIP_NOT_FOUND", "Institution member was not found.");
+    }
+
+    if (membership.role === "SchoolOwner") {
+      throw new ApiError(
+        409,
+        "LAST_OWNER_PROTECTED",
+        "The institution owner cannot be removed.",
+      );
+    }
+
+    await prisma.schoolMembership.delete({
+      where: {
+        id: membership.id,
+      },
+    });
+
+    return { success: true as const };
+  },
+
+  notifyInstitutionMembers: async ({
+    actorId,
+    schoolId,
+  }: {
+    actorId: string;
+    schoolId: string;
+  }) => {
+    const prisma = await getPrisma();
+
+    await requireSchoolMembership({
+      allowedRoles: ["SchoolOwner", "SchoolAdmin"],
+      schoolId,
+      userId: actorId,
+    });
+
+    const members = await prisma.schoolMembership.findMany({
+      select: {
+        userId: true,
+      },
+      where: {
+        schoolId,
+      },
+    });
+    const notifications = await Promise.all(
+      members.map((member) =>
+        prisma.notification.create({
+          data: {
+            message: "The institution timetable has been updated.",
+            schoolId,
+            title: "Timetable published",
+            type: "Schedule",
+            userId: member.userId,
+          },
+        }),
+      ),
+    );
+
+    notifications.forEach((notification) => {
+      emitRealtimeEvent("notification.created", notification);
+    });
+
+    return {
+      notified: notifications.length,
+    };
   },
 
   deactivateSchool: async (schoolId: string) => {

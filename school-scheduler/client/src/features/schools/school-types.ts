@@ -60,3 +60,24 @@ export type PendingInvitation = {
   schoolId: string;
   status: "Pending";
 };
+
+export type InstitutionManagement = {
+  counts: {
+    admins: number;
+    members: number;
+    pendingInvitations: number;
+    teachers: number;
+  };
+  institution: {
+    id: string;
+    name: string;
+  };
+  members: Array<{
+    email: string;
+    fullName: string;
+    id: string;
+    joinedAt: string;
+    role: SchoolMembership["role"];
+    userId: string;
+  }>;
+};

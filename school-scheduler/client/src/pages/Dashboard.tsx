@@ -32,6 +32,7 @@ import {
   getWorkspaceTimezone,
 } from "@/features/schedules/schedule-time";
 import {
+  clearScheduledClassReminders,
   getReminderButtonLabel,
   requestBrowserNotificationPermission,
   scheduleClassReminders,
@@ -136,6 +137,21 @@ export const DashboardPage = () => {
     setRemindersEnabled(true);
   };
 
+  const disableReminders = (): void => {
+    const settings = loadUserSettings();
+
+    clearScheduledClassReminders();
+    saveUserSettings({
+      ...settings,
+      browserRemindersEnabled: false,
+    });
+    setRemindersEnabled(false);
+    showToast({
+      title: "Reminders disabled",
+      variant: "success",
+    });
+  };
+
   useEffect(() => {
     if (!remindersEnabled || !user) {
       return;
@@ -172,12 +188,17 @@ export const DashboardPage = () => {
         </Button>
         <Button
           onClick={async () => {
+            if (remindersEnabled) {
+              disableReminders();
+              return;
+            }
+
             if (!supportsBrowserNotifications()) {
               persistReminderPreference();
               showToast({
                 description:
                   "This browser does not support system notifications. In-app reminders are enabled.",
-                title: "Browser notifications unavailable",
+                title: "Reminders enabled",
                 variant: "warning",
               });
               return;
@@ -189,7 +210,7 @@ export const DashboardPage = () => {
               persistReminderPreference();
               showToast({
                 description: "Class reminders are enabled while this app is open.",
-                title: "Notifications enabled",
+                title: "Reminders enabled",
                 variant: "success",
               });
               return;
@@ -201,7 +222,7 @@ export const DashboardPage = () => {
                 permission === "denied"
                   ? "Notifications are blocked in browser settings."
                   : "Allow notifications in your browser to receive class reminders.",
-              title: "Notifications not enabled",
+              title: "Reminders enabled",
               variant: "warning",
             });
           }}

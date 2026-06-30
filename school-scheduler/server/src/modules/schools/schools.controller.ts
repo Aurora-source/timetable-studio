@@ -6,6 +6,7 @@ import {
   invitationCreateSchema,
   listQuerySchema,
   schoolCreateSchema,
+  schoolMembershipRoleUpdateSchema,
 } from "../../database/database.schemas.js";
 import { requireSchoolMembership } from "../../utils/school-scope.js";
 import { asyncHandler } from "../../utils/async-handler.js";
@@ -101,5 +102,59 @@ export const verifySchoolMembershipController: RequestHandler = asyncHandler(
     });
 
     sendData(response, request, membership);
+  },
+);
+
+export const getInstitutionManagementController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const schoolId = databaseIdSchema.parse(request.params.schoolId);
+    const result = await schoolsService.getInstitutionManagement({
+      actorId: request.auth?.userId ?? "",
+      schoolId,
+    });
+
+    sendData(response, request, result);
+  },
+);
+
+export const updateInstitutionMemberRoleController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const schoolId = databaseIdSchema.parse(request.params.schoolId);
+    const membershipId = databaseIdSchema.parse(request.params.membershipId);
+    const input = schoolMembershipRoleUpdateSchema.parse(request.body);
+    const result = await schoolsService.updateInstitutionMemberRole({
+      actorId: request.auth?.userId ?? "",
+      input,
+      membershipId,
+      schoolId,
+    });
+
+    sendData(response, request, result);
+  },
+);
+
+export const removeInstitutionMemberController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const schoolId = databaseIdSchema.parse(request.params.schoolId);
+    const membershipId = databaseIdSchema.parse(request.params.membershipId);
+    const result = await schoolsService.removeInstitutionMember({
+      actorId: request.auth?.userId ?? "",
+      membershipId,
+      schoolId,
+    });
+
+    sendData(response, request, result);
+  },
+);
+
+export const notifyInstitutionMembersController: RequestHandler = asyncHandler(
+  async (request, response) => {
+    const schoolId = databaseIdSchema.parse(request.params.schoolId);
+    const result = await schoolsService.notifyInstitutionMembers({
+      actorId: request.auth?.userId ?? "",
+      schoolId,
+    });
+
+    sendData(response, request, result);
   },
 );

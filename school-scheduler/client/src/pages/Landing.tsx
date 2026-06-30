@@ -14,18 +14,16 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  landingHeroCopy,
+  teacherReasons,
+} from "@/features/landing/landing-copy";
 
 const features = [
   ["Personal timetable", "Start with your own schedule before inviting anyone."],
   ["Institution collaboration", "Create an institution workspace when your team is ready."],
   ["Real-time updates", "Approvals, notifications, and timetable changes sync live."],
   ["Browser reminders", "Class reminders are structured for Push API later."],
-];
-
-const teacherReasons = [
-  "Free forever for individual teachers",
-  "Works on mobile and desktop",
-  "Personal schedules stay separate from institution workspaces",
 ];
 
 const institutionReasons = [
@@ -61,14 +59,12 @@ export const LandingPage = () => (
     <main>
       <section className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_440px] lg:items-center">
         <div className="space-y-7">
-          <Badge>Free forever for individual teachers</Badge>
           <div className="space-y-4">
             <h1 className="max-w-3xl text-balance text-4xl font-semibold tracking-normal sm:text-5xl">
-              Timetables for teachers, classes, and institutions.
+              {landingHeroCopy.title}
             </h1>
             <p className="max-w-2xl text-base leading-7 text-muted-foreground">
-              Start with a personal timetable, then create an institution workspace when your
-              team is ready to collaborate.
+              {landingHeroCopy.subtitle}
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">

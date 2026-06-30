@@ -9,12 +9,14 @@ import { addInAppReminder } from "./in-app-reminders";
 const reminderOffsets = [15, 5, 0] as const;
 const timers = new Map<string, number>();
 
-const clearScheduledClassReminders = (): void => {
+export const clearScheduledClassReminders = (): void => {
   timers.forEach((timerId) => {
     window.clearTimeout(timerId);
   });
   timers.clear();
 };
+
+export const getScheduledReminderCount = (): number => timers.size;
 
 export const requestBrowserNotificationPermission = async (): Promise<NotificationPermission> => {
   if (!("Notification" in window)) {

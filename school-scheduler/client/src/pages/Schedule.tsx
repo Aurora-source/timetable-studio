@@ -59,7 +59,9 @@ import {
   dayFromDate,
   findTimeSlotForTime,
   formatClassLabel,
+  formatScheduleClassRoom,
   formatTimeSlot,
+  getCalendarTimeRange,
   scheduleToEvent,
   scheduleToFormValues,
   timeFromDate,
@@ -137,6 +139,10 @@ export const SchedulePage = () => {
   const timeSlots = useMemo(() => resources.timeSlots.data ?? [], [resources.timeSlots.data]);
   const schedulableTimeSlots = useMemo(
     () => timeSlots.filter((timeSlot) => !timeSlot.isBreak),
+    [timeSlots],
+  );
+  const calendarTimeRange = useMemo(
+    () => getCalendarTimeRange(timeSlots),
     [timeSlots],
   );
 
@@ -523,7 +529,7 @@ export const SchedulePage = () => {
       </section>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-4 pb-3">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted">
@@ -534,7 +540,7 @@ export const SchedulePage = () => {
                 <CardDescription>Weekly timetable editor</CardDescription>
               </div>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-1.5 sm:items-end">
               <p className="text-xs font-medium text-muted-foreground">
                 View timetable by
               </p>
@@ -555,9 +561,11 @@ export const SchedulePage = () => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <p className="text-sm text-muted-foreground">{viewDescription}</p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <CardContent className="space-y-3 p-4 pt-0">
+          <div className="flex flex-col gap-2 border-t border-border pt-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="mb-2 text-xs text-muted-foreground">{viewDescription}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
             {viewMode === "teacher" && !isPersonal ? (
               <Select
               aria-label="Teacher filter"
@@ -616,9 +624,9 @@ export const SchedulePage = () => {
                 </option>
               ))}
             </Select>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5 lg:justify-end">
             <Button
               disabled={!canUseDirectTools || resources.isLoading}
               onClick={() => setIsCopyDialogOpen(true)}
@@ -674,6 +682,7 @@ export const SchedulePage = () => {
               ref={importInputRef}
               type="file"
             />
+            </div>
           </div>
 
           {resources.isLoading ? (
@@ -712,14 +721,19 @@ export const SchedulePage = () => {
                       ).schedule;
 
                       return (
-                        <div className="min-w-0 p-1">
-                          <p className="truncate text-xs font-semibold">
+                        <div className="min-w-0 space-y-0.5 px-1.5 py-1">
+                          <p className="truncate text-xs font-semibold leading-4">
                             {eventInfo.event.title}
                           </p>
-                          {eventSchedule?.room ? (
-                            <p className="truncate text-[11px] opacity-85">
-                              {eventSchedule.room.roomNumber}
-                            </p>
+                          {eventSchedule ? (
+                            <>
+                              <p className="truncate text-[11px] leading-4 opacity-90">
+                                {formatScheduleClassRoom(eventSchedule)}
+                              </p>
+                              <p className="truncate text-[10px] leading-3 opacity-75">
+                                {formatTimeSlot(eventSchedule.timeSlot)}
+                              </p>
+                            </>
                           ) : null}
                         </div>
                       );
@@ -734,8 +748,8 @@ export const SchedulePage = () => {
                     plugins={[timeGridPlugin, interactionPlugin]}
                     selectable
                     slotDuration="00:15:00"
-                    slotMaxTime="16:00:00"
-                    slotMinTime="08:00:00"
+                    slotMaxTime={calendarTimeRange.slotMaxTime}
+                    slotMinTime={calendarTimeRange.slotMinTime}
                     weekends={false}
                   />
                 </div>

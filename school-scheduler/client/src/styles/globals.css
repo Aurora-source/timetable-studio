@@ -21,13 +21,13 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: #fafafa;
+    --background: #f6f7f9;
     --foreground: #18181b;
     --surface: #ffffff;
-    --surface-elevated: #ffffff;
-    --muted: #f4f4f5;
-    --muted-foreground: #71717a;
-    --border: #e4e4e7;
+    --surface-elevated: #fbfcfe;
+    --muted: #eef1f5;
+    --muted-foreground: #626975;
+    --border: #d9dee7;
     --primary: #2563eb;
     --primary-foreground: #ffffff;
     --ring: #2563eb;
@@ -115,7 +115,7 @@
   }
 
   .schedule-calendar .fc-timegrid-slot {
-    height: 2.75rem;
+    height: 2rem;
   }
 
   .schedule-calendar .fc-timegrid-slot-lane {

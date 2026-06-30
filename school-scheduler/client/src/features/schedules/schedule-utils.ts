@@ -86,6 +86,38 @@ export const formatClassLabel = ({
   }`;
 };
 
+const formatCalendarTime = (totalMinutes: number): string =>
+  `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(
+    totalMinutes % 60,
+  ).padStart(2, "0")}:00`;
+
+export const getCalendarTimeRange = (
+  timeSlots: TimeSlotOption[],
+): { slotMaxTime: string; slotMinTime: string } => {
+  const starts = timeSlots
+    .map((timeSlot) => timeToMinutes(timeFromTimeSlot(timeSlot.startTime)))
+    .filter(Number.isFinite);
+  const ends = timeSlots
+    .map((timeSlot) => timeToMinutes(timeFromTimeSlot(timeSlot.endTime)))
+    .filter(Number.isFinite);
+
+  return {
+    slotMaxTime: formatCalendarTime(Math.max(17 * 60, ...ends)),
+    slotMinTime: formatCalendarTime(Math.min(8 * 60, ...starts)),
+  };
+};
+
+export const getScheduleEventTitle = (
+  schedule: Pick<ScheduleEntry, "subject">,
+): string => schedule.subject.name;
+
+export const formatScheduleClassRoom = (
+  schedule: Pick<ScheduleEntry, "class" | "room">,
+): string =>
+  `${formatClassLabel(schedule.class)}${
+    schedule.room ? ` · ${schedule.room.roomNumber}` : ""
+  }`;
+
 export const findTimeSlotForTime = (
   timeSlots: TimeSlotOption[],
   time: string,
@@ -113,7 +145,7 @@ export const scheduleToEvent = (schedule: ScheduleEntry): EventInput => {
     id: schedule.id,
     start: `${anchorDates[schedule.dayOfWeek]}T${startTime}:00`,
     end: `${anchorDates[schedule.dayOfWeek]}T${endTime}:00`,
-    title: `${schedule.subject.shortCode} · ${formatClassLabel(schedule.class)}`,
+    title: getScheduleEventTitle(schedule),
   };
 };
 

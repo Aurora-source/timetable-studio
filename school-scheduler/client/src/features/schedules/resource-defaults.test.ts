@@ -4,7 +4,12 @@ import {
   cbseSubjectDefaults,
   getMissingCbseSubjects,
 } from "./cbse-subjects";
-import { formatClassLabel } from "./schedule-utils";
+import {
+  formatClassLabel,
+  formatScheduleClassRoom,
+  getCalendarTimeRange,
+  getScheduleEventTitle,
+} from "./schedule-utils";
 import {
   buildScheduleViewFilters,
   getScheduleViewOptions,
@@ -47,5 +52,50 @@ describe("schedule resource defaults", () => {
       classId: "class-id",
       status: "Published",
     });
+  });
+
+  it("uses full subject names and omits unassigned rooms", () => {
+    expect(
+      getScheduleEventTitle({
+        subject: {
+          color: null,
+          id: "11111111-1111-4111-8111-111111111111",
+          name: "English Language and Literature",
+          shortCode: "E12",
+        },
+      }),
+    ).toBe("English Language and Literature");
+    expect(
+      formatScheduleClassRoom({
+        class: {
+          academicYear: "2026-2027",
+          id: "22222222-2222-4222-8222-222222222222",
+          name: "7",
+          section: "P",
+        },
+        room: null,
+      }),
+    ).toBe("Class 7-P");
+  });
+
+  it("shows the calendar through at least 5 PM", () => {
+    expect(getCalendarTimeRange([])).toEqual({
+      slotMaxTime: "17:00:00",
+      slotMinTime: "08:00:00",
+    });
+    expect(
+      getCalendarTimeRange([
+        {
+          endTime: "1970-01-01T18:15:00.000Z",
+          id: "33333333-3333-4333-8333-333333333333",
+          isBreak: false,
+          label: "Evening",
+          periodNumber: 1,
+          slotType: "Period",
+          sortOrder: 1,
+          startTime: "1970-01-01T16:00:00.000Z",
+        },
+      ]).slotMaxTime,
+    ).toBe("18:15:00");
   });
 });

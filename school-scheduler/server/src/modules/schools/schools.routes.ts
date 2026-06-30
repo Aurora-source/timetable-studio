@@ -7,9 +7,13 @@ import {
   createInvitationController,
   createSchoolController,
   deactivateSchoolController,
+  getInstitutionManagementController,
   listMySchoolsController,
   listPendingInvitationsController,
   listPlatformSchoolsController,
+  notifyInstitutionMembersController,
+  removeInstitutionMemberController,
+  updateInstitutionMemberRoleController,
   verifySchoolMembershipController,
 } from "./schools.controller.js";
 
@@ -26,5 +30,21 @@ schoolsRouter.post(
   acceptInvitationByIdController,
 );
 schoolsRouter.get("/:schoolId/membership", requireAuth, verifySchoolMembershipController);
+schoolsRouter.get("/:schoolId/management", requireAuth, getInstitutionManagementController);
+schoolsRouter.patch(
+  "/:schoolId/members/:membershipId",
+  requireAuth,
+  updateInstitutionMemberRoleController,
+);
+schoolsRouter.delete(
+  "/:schoolId/members/:membershipId",
+  requireAuth,
+  removeInstitutionMemberController,
+);
+schoolsRouter.post(
+  "/:schoolId/timetable-notifications",
+  requireAuth,
+  notifyInstitutionMembersController,
+);
 schoolsRouter.post("/:schoolId/invitations", requireAuth, createInvitationController);
 schoolsRouter.post("/:schoolId/deactivate", requireSuperAdmin, deactivateSchoolController);

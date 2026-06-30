@@ -163,4 +163,159 @@ describe("schoolsService", () => {
       }),
     });
   });
+
+  it("returns institution member counts to an owner", async () => {
+    const memberships = [
+      {
+        createdAt: new Date(),
+        id: createId(),
+        role: "SchoolOwner" as const,
+        schoolId,
+        user: {
+          email: "owner@example.test",
+          id: ownerId,
+          teacher: { fullName: "Owner" },
+        },
+        userId: ownerId,
+      },
+      {
+        createdAt: new Date(),
+        id: createId(),
+        role: "Teacher" as const,
+        schoolId,
+        user: {
+          email: "teacher@example.test",
+          id: createId(),
+          teacher: { fullName: "Teacher" },
+        },
+        userId: createId(),
+      },
+    ];
+    const prisma = {
+      invitation: {
+        count: vi.fn().mockResolvedValue(2),
+      },
+      school: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: schoolId,
+          name: "Greenfield School",
+        }),
+      },
+      schoolMembership: {
+        findMany: vi.fn().mockResolvedValue(memberships),
+        findUnique: vi.fn().mockResolvedValue({
+          role: "SchoolOwner",
+          schoolId,
+          userId: ownerId,
+        }),
+      },
+    };
+
+    mockedGetPrisma.mockResolvedValue(
+      prisma as unknown as Awaited<ReturnType<typeof getPrisma>>,
+    );
+
+    const result = await schoolsService.getInstitutionManagement({
+      actorId: ownerId,
+      schoolId,
+    });
+
+    expect(result.counts).toEqual({
+      admins: 1,
+      members: 2,
+      pendingInvitations: 2,
+      teachers: 1,
+    });
+  });
+
+  it("does not allow a teacher to remove institution members", async () => {
+    mockedGetPrisma.mockResolvedValue({
+      schoolMembership: {
+        findUnique: vi.fn().mockResolvedValue({
+          role: "Teacher",
+          schoolId,
+          userId: ownerId,
+        }),
+      },
+    } as unknown as Awaited<ReturnType<typeof getPrisma>>);
+
+    await expect(
+      schoolsService.removeInstitutionMember({
+        actorId: ownerId,
+        membershipId: createId(),
+        schoolId,
+      }),
+    ).rejects.toMatchObject({
+      code: "SCHOOL_FORBIDDEN",
+      statusCode: 403,
+    });
+  });
+
+  it("protects the institution owner from removal", async () => {
+    const membershipId = createId();
+    mockedGetPrisma.mockResolvedValue({
+      schoolMembership: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: membershipId,
+          role: "SchoolOwner",
+          schoolId,
+          userId: ownerId,
+        }),
+        findUnique: vi.fn().mockResolvedValue({
+          role: "SchoolOwner",
+          schoolId,
+          userId: ownerId,
+        }),
+      },
+    } as unknown as Awaited<ReturnType<typeof getPrisma>>);
+
+    await expect(
+      schoolsService.removeInstitutionMember({
+        actorId: ownerId,
+        membershipId,
+        schoolId,
+      }),
+    ).rejects.toMatchObject({
+      code: "LAST_OWNER_PROTECTED",
+      statusCode: 409,
+    });
+  });
+
+  it("creates a timetable notification for each institution member", async () => {
+    const createNotification = vi.fn(({ data }) => ({
+      ...data,
+      createdAt: new Date(),
+      id: createId(),
+      isRead: false,
+    }));
+    mockedGetPrisma.mockResolvedValue({
+      notification: {
+        create: createNotification,
+      },
+      schoolMembership: {
+        findMany: vi.fn().mockResolvedValue([
+          { userId: ownerId },
+          { userId: "44444444-4444-4444-8444-444444444444" },
+        ]),
+        findUnique: vi.fn().mockResolvedValue({
+          role: "SchoolOwner",
+          schoolId,
+          userId: ownerId,
+        }),
+      },
+    } as unknown as Awaited<ReturnType<typeof getPrisma>>);
+
+    await expect(
+      schoolsService.notifyInstitutionMembers({
+        actorId: ownerId,
+        schoolId,
+      }),
+    ).resolves.toEqual({ notified: 2 });
+    expect(createNotification).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        schoolId,
+        title: "Timetable published",
+      }),
+    });
+  });
 });
